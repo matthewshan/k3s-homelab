@@ -1,0 +1,192 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-bedrock
+  namespace: minecraft-bedrock
+  labels:
+    app.kubernetes.io/name: minecraft-bedrock
+spec:
+  replicas: 1
+  # The data volume is RWO and two servers must never open the same world.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-bedrock
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: minecraft-bedrock
+    spec:
+      # BDS saves the world on SIGTERM. Give it time.
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # Runs while BDS is stopped, so a plain tar is consistent. Every start
+        # (including the nightly restart that picks up new BDS versions) leaves
+        # a snapshot of the world from before any upgrade.
+        - name: prestart-snapshot
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              world="worlds/${LEVEL_NAME}"
+              if [ ! -f "/data/${world}/level.dat" ]; then
+                echo "no world at /data/${world} yet, skipping snapshot"
+                exit 0
+              fi
+              mkdir -p /backups/prestart
+              ts=$(date +%Y%m%d-%H%M%S)
+              # Record which BDS build wrote this world, for rollbacks.
+              ls -1 /data | grep '^bedrock_server-' > /tmp/server-version.txt || true
+              set -- "${world}"
+              for f in server.properties allowlist.json permissions.json; do
+                [ -e "/data/${f}" ] && set -- "$@" "${f}"
+              done
+              tar -czf "/backups/prestart/.prestart-${ts}.tar.gz.partial" \
+                -C /data "$@" -C /tmp server-version.txt
+              mv "/backups/prestart/.prestart-${ts}.tar.gz.partial" "/backups/prestart/prestart-${ts}.tar.gz"
+              echo "wrote /backups/prestart/prestart-${ts}.tar.gz"
+              # Keep the newest 7.
+              ls -1t /backups/prestart/prestart-*.tar.gz | tail -n +8 | xargs -r rm -f
+          env:
+            - name: LEVEL_NAME
+              value: survival
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: backups
+              mountPath: /backups
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+      containers:
+        - name: bds
+          image: docker.io/itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
+          # The console needs stdin/tty for send-command and the SSH console.
+          stdin: true
+          tty: true
+          env:
+            - name: EULA
+              value: "TRUE"
+            # Consoles auto-update, so the server must keep up. The image checks
+            # for a newer BDS on every start; the nightly restart CronJob makes
+            # that happen daily.
+            - name: VERSION
+              value: LATEST
+            - name: TZ
+              value: America/Detroit
+            - name: SERVER_NAME
+              value: Homelab Bedrock
+            - name: LEVEL_NAME
+              value: survival
+            - name: GAMEMODE
+              value: survival
+            - name: DIFFICULTY
+              value: easy
+            - name: MAX_PLAYERS
+              value: "10"
+            # Off while the server is LAN-only (PR A). Turned on with the
+            # players' gamertags before MCXboxBroadcast or a port forward
+            # makes it reachable from outside the house.
+            - name: ALLOW_LIST
+              value: "false"
+            - name: ONLINE_MODE
+              value: "true"
+            - name: TEXTUREPACK_REQUIRED
+              value: "true"
+            # BDS defaults to 32 chunks. 10 is easier on Switch 1 and on the
+            # node's memory.
+            - name: VIEW_DISTANCE
+              value: "10"
+            # NetherNet gameplay port. Set SERVER_PUBLIC_IP once a router port
+            # forward exists (BDS must advertise the public address behind NAT).
+            - name: SERVER_UDP_PORTS
+              value: "19132"
+            # LAN discovery (UDP 7551) can't cross the LoadBalancer.
+            - name: ENABLE_LAN_VISIBILITY
+              value: "false"
+            # Remote console for Bedrockifier. Bound to loopback so only
+            # containers in this pod can reach it.
+            - name: ENABLE_SSH
+              value: "true"
+            - name: REMOTE_CONSOLE_BIND_ADDRESS
+              value: 127.0.0.1:2222
+          ports:
+            - name: signaling
+              containerPort: 19132
+              protocol: TCP
+            - name: gameplay
+              containerPort: 19132
+              protocol: UDP
+          # NetherNet signaling answers HTTP on TCP 19132 once BDS is up.
+          # The first start downloads BDS (~100 MB), so allow up to 10 minutes.
+          startupProbe:
+            tcpSocket:
+              port: signaling
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: signaling
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: signaling
+            periodSeconds: 30
+            failureThreshold: 6
+          resources:
+            # Measured on 1.26.71.1: ~350 MB idle vanilla, ~470 MB with both
+            # add-ons. Players and loaded chunks add more.
+            requests:
+              cpu: 500m
+              memory: 768Mi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        - name: bedrockifier
+          image: docker.io/kaiede/bedrockifier:v1.5.3@sha256:b714c9ab43eafec618c6754da62f168aac51ebf16d03a4fa05e1d400ef2085cb
+          env:
+            - name: TZ
+              value: America/Detroit
+          volumeMounts:
+            # Server data, read-only. Bedrockifier only reads the world and
+            # the console password file.
+            - name: data
+              mountPath: /server
+              readOnly: true
+            # Backups land in /data.
+            - name: backups
+              mountPath: /data
+            # /config must be writable: Bedrockifier stores the server's SSH
+            # host key there on first connect.
+            - name: bedrockifier-state
+              mountPath: /config
+            - name: bedrockifier-config
+              mountPath: /config/config.yml
+              subPath: config.yml
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minecraft-bedrock-data
+        - name: backups
+          persistentVolumeClaim:
+            claimName: minecraft-bedrock-backups
+        - name: bedrockifier-state
+          emptyDir: {}
+        - name: bedrockifier-config
+          configMap:
+            name: minecraft-bedrock-bedrockifier

@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: minecraft-bedrock
+
+resources:
+  - ns.yaml
+  - pvc-data.yaml
+  - pvc-backups.yaml
+  - deployment.yaml
+  - service.yaml
+  - cronjob-backup-watch.yaml
+  - cronjob-nightly-restart.yaml
+
+configMapGenerator:
+  - name: minecraft-bedrock-bedrockifier
+    files:
+      - config.yml=bedrockifier.yml
+

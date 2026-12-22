@@ -1,0 +1,13 @@
+# Server data: world, server binary, configs and (later) add-on packs.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-bedrock-data
+  namespace: minecraft-bedrock
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: longhorn

@@ -1,0 +1,68 @@
+# Restarts the server nightly. On start, the prestart-snapshot init container
+# saves the world, then the itzg image (VERSION=LATEST) installs any new BDS
+# release, so the server keeps up with auto-updating consoles.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: minecraft-restarter
+  namespace: minecraft-bedrock
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: minecraft-restarter
+  namespace: minecraft-bedrock
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["minecraft-bedrock"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: minecraft-restarter
+  namespace: minecraft-bedrock
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: minecraft-restarter
+subjects:
+  - kind: ServiceAccount
+    name: minecraft-restarter
+    namespace: minecraft-bedrock
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-nightly-restart
+  namespace: minecraft-bedrock
+spec:
+  schedule: "0 5 * * *"
+  timeZone: America/Detroit
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: minecraft-restarter
+          restartPolicy: Never
+          containers:
+            - name: restart
+              image: registry.k8s.io/kubectl:v1.35.2@sha256:91d5a6b5c45cf4e0f95de3dda6a957725b5f4daa0193c63074aab7f4bd85eaee
+              command:
+                - kubectl
+                - --namespace=minecraft-bedrock
+                - rollout
+                - restart
+                - deployment/minecraft-bedrock
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
