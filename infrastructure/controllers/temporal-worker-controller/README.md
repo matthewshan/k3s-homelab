@@ -124,7 +124,7 @@ in the CRDs chart but have been unmanaged since app v1.7.0, so use the short nam
 Requires a Temporal server **≥ 1.29.1**; `services/temporal/` runs 1.31.0 via chart 1.2.0, and
 `system.enableDeploymentVersions` defaults to true there, so no dynamic config change is needed.
 
-Its consumer is `applications/worker-versioning/`, the versioning test harness.
+No workload uses it right now. The `applications/worker-versioning/` test harness was removed.
 
 ## Upgrading
 
