@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run by both CronJobs in cronjob-backup-watch.yaml. FORCE_ALERT=1 sends a test.
 set -u
-# Bedrockifier backs up every 3h, so 8h means at least two missed runs.
+# Bedrockifier backs up every 6h, so 13h means two missed runs.
 newest=$(find /backups -maxdepth 3 -type f -name '*.mcworld' \
   -exec stat -c '%Y %n' {} + 2>/dev/null | sort -n | tail -n 1)
 now=$(date +%s)

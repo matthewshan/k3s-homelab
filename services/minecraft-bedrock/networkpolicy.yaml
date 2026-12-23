@@ -5,8 +5,8 @@
 #
 # Egress only: ingress is not restricted, so players, playit, the broadcaster,
 # Twingate and kubelet probes reach BDS as before, and replies to inbound
-# connections are always allowed. Pods without these labels (the backup-watch
-# and nightly-restart CronJobs) are not selected.
+# connections are always allowed. Pods without these labels (the CronJobs:
+# backup-watch, nightly-restart, offsite and restore) are not selected.
 #
 # With kube-proxy replacement the policy sees the translated backend, so
 # traffic to the minecraft-bedrock Service or its LoadBalancer IP matches the

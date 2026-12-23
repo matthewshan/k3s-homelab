@@ -17,10 +17,10 @@ Run a free, self-hosted Minecraft **Bedrock** server in this k3s cluster. It sho
 | Topic | Decision |
 |---|---|
 | World | Survival, easy, max 10 players, `VIEW_DISTANCE=10`. Allow-list off while LAN-only, on (with gamertags) before any outside access. |
-| Versions | `VERSION=LATEST` plus a 05:00 nightly restart. A `prestart-snapshot` init container tars the world (server stopped) before every start; keeps 7. |
-| Live backups | Bedrockifier sidecar over itzg's SSH console, every 3h, trim 2/14 days, min 4. In-cluster volume only for now. |
-| Alerting | `minecraft-backup-watch` CronJob, Discord webhook (optional Secret `minecraft-bedrock-alerts`), alerts on backups older than 8h. |
-| Offsite | Deferred. A suspended rclone CronJob ships later. Backend (Google Drive, R2 or B2) chosen when enabled. |
+| Versions | `VERSION=LATEST` plus a 03:00 nightly restart (was 05:00; moved 2026-12-23 to anchor the 6h backups). A `prestart-snapshot` init container tars the world (server stopped) before every start; keeps 7. |
+| Live backups | Bedrockifier sidecar over itzg's SSH console, every 6h from the 03:00 restart, trim 3/7 days, min 4 (was 3h, 2/14; changed 2026-12-23 per the user's retention). |
+| Alerting | `minecraft-backup-watch` CronJob, Discord webhook (optional Secret `minecraft-bedrock-alerts`), alerts on backups 13h old or more (was 8h with 3h backups). |
+| Offsite | Google Drive, with an rclone CronJob 30 min after each backup. Keeps all for 3 days, daily up to 7 days, weekly up to 4 weeks. |
 | Networking | NetherNet: a TCP 19132 join request, then UDP 19132 gameplay. LoadBalancer `192.168.1.196`. `hostNetwork` wasn't needed. |
 | Console joining | MCXboxBroadcast standalone on a separate Microsoft account, as its own Deployment. |
 | Remote access | playit.gg custom **UDP** tunnel. `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS=<public port>:19132` point players at it. |
@@ -65,6 +65,6 @@ Run a free, self-hosted Minecraft **Bedrock** server in this k3s cluster. It sho
 - Test Switch 1 (the weakest device) and PlayStation.
 - Check in the game that dropped items fall and can be picked up.
 - Play a longer session with several people, to see how much lag playit adds.
-- Finish offsite backups and run the restore drill (see the README).
+- Check the first offsite copy and run the restore drill in the cluster (see the README).
 - BDS 27.0 (in preview on 2026-12-22) adds `stun-server`, which finds the public address by itself. Once it's stable, test whether it can replace playit.
 - Longhorn keeps one replica and has no backup target. That affects every volume in the cluster, not only this one.

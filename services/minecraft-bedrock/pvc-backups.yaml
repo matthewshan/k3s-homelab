@@ -1,6 +1,7 @@
 # Bedrockifier .mcworld backups and the pre-start snapshots.
 # Same Longhorn disk as the data volume, so this protects against griefing,
-# bad add-ons and bad upgrades, not disk loss. Offsite copies come later.
+# bad add-ons and bad upgrades, not disk loss. cronjob-offsite.yaml copies
+# them to Google Drive.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -134,7 +134,7 @@ if [ $(( $(date +%M | sed 's/^0//') % 30 )) -lt 5 ] || [ "${FORCE_VERSION_CHECK:
   elif [ "$latest" != "$running" ]; then
     echo "new version ${latest}, running ${running}"
     if [ "$noted" != "$latest" ]; then
-      post "Minecraft ${latest} is out; the server runs ${running}. It updates at the 05:00 restart. Until then, consoles that already updated can't join. To update now, restart the minecraft-bedrock deployment in Argo CD." \
+      post "Minecraft ${latest} is out; the server runs ${running}. It updates at the 03:00 restart. Until then, consoles that already updated can't join. To update now, restart the minecraft-bedrock deployment in Argo CD." \
         && save version "$latest"
     fi
   else
