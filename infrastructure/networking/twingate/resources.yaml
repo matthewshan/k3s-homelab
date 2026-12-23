@@ -75,3 +75,28 @@ spec:
           end: 11434
     udp:
       policy: RESTRICTED
+---
+# Minecraft Bedrock on its LoadBalancer IP. NetherNet needs TCP 19132
+# (signaling) and UDP 19132 (WebRTC gameplay). For testing from a phone or PC
+# with the Twingate client; consoles can't run Twingate.
+apiVersion: twingate.com/v1beta
+kind: TwingateResource
+metadata:
+  name: minecraft-bedrock
+  namespace: twingate
+spec:
+  name: minecraft-bedrock
+  address: 192.168.1.196
+  isBrowserShortcutEnabled: false
+  protocols:
+    allowIcmp: false
+    tcp:
+      policy: RESTRICTED
+      ports:
+        - start: 19132
+          end: 19132
+    udp:
+      policy: RESTRICTED
+      ports:
+        - start: 19132
+          end: 19132
