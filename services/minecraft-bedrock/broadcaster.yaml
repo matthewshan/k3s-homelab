@@ -67,6 +67,8 @@ spec:
           # 26.70"). Renovate bumps the digest; update promptly after Mojang
           # releases, since an outdated broadcaster stops working.
           image: ghcr.io/mcxboxbroadcast/standalone:latest@sha256:42895d7efaafa053f2368811e10b5fc023b685c9082b56c83b4d6f832801c507
+          # Replaces the image's command (its entrypoint still runs first).
+          args: ["/bin/sh", "/scripts/run-broadcaster.sh"]
           env:
             - name: JAVA_TOOL_OPTIONS
               value: -XX:MaxRAMPercentage=60
@@ -74,6 +76,20 @@ spec:
             # Working directory: config.yml plus ./cache (Xbox auth tokens).
             - name: state
               mountPath: /opt/app/config
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          # Restart when the Xbox session is lost and hasn't come back after
+          # about 90 seconds. See run-broadcaster.sh.
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - test ! -e /tmp/session-dead || { echo "lost the Xbox session"; exit 1; }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
           resources:
             requests:
               cpu: 50m
@@ -87,3 +103,6 @@ spec:
         - name: config
           configMap:
             name: minecraft-broadcaster-config
+        - name: scripts
+          configMap:
+            name: minecraft-broadcaster-script

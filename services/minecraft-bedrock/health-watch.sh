@@ -2,6 +2,8 @@
 # Run every 5 minutes by cronjob-health-watch.yaml. Posts to Discord when:
 #   - the server has not been ready for DOWN_MINUTES, and again when it's back;
 #   - the nightly restart Job failed, or it hasn't run for 26h;
+#   - the broadcaster restarted, which usually means it lost its Xbox session
+#     (at most once an hour);
 #   - Mojang has a newer BDS release than the one running, and again once the
 #     server runs it.
 # Each alert is sent once. What was sent is kept as annotations on this
@@ -120,7 +122,28 @@ else
   failed=1
 fi
 
-# 3. New Minecraft version. Every 30 minutes is plenty.
+# 3. Broadcaster restarted. Its container restarts itself when the Xbox session
+# is lost (run-broadcaster.sh). State: <pod>/<restart count>/<time of alert>.
+if bc=$(kget "/api/v1/namespaces/$NS/pods?labelSelector=app.kubernetes.io%2Fname%3Dminecraft-broadcaster"); then
+  bpod=$(printf '%s' "$bc" | grep -o '"metadata":{"name":"[^"]*"' | head -n 1 | sed 's/.*"name":"//; s/"$//')
+  count=$(printf '%s' "$bc" | grep -o '"name":"broadcaster","state":.*' | grep -o '"restartCount":[0-9]*' | head -n 1 | sed 's/.*://')
+  noted=$(seen broadcaster)
+  if [ "${count:-0}" -eq 0 ]; then
+    echo "broadcaster has not restarted"
+  elif [ "${noted%/*}" = "$bpod/$count" ]; then
+    echo "broadcaster restart ${count} already alerted"
+  elif [ -n "$noted" ] && [ $((now - ${noted##*/})) -lt 3600 ]; then
+    echo "broadcaster restarted again (${count}), alerted less than an hour ago"
+  else
+    post "the broadcaster restarted (${count} so far), probably because it lost its Xbox session. The server should be back in the Friends tab in a minute or two. If it isn't, check the minecraft-broadcaster log for a sign-in code." \
+      && save broadcaster "$bpod/$count/$now"
+  fi
+else
+  echo "can't read the broadcaster pod"
+  failed=1
+fi
+
+# 4. New Minecraft version. Every 30 minutes is plenty.
 if [ $(( $(date +%M | sed 's/^0//') % 30 )) -lt 5 ] || [ "${FORCE_VERSION_CHECK:-0}" = "1" ]; then
   latest=$(curl -fsS -m 20 https://net-secondary.web.minecraft-services.net/api/v1.0/download/links \
     | grep -o 'bin-linux/bedrock-server-[0-9.]*[0-9]\.zip' | sed 's/.*bedrock-server-//; s/\.zip$//' | head -n 1)

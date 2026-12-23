@@ -36,6 +36,9 @@ configMapGenerator:
   - name: minecraft-broadcaster-config
     files:
       - config.yml=broadcaster-config.yml
+  - name: minecraft-broadcaster-script
+    files:
+      - run-broadcaster.sh
   - name: minecraft-backup-watch-script
     files:
       - backup-watch.sh

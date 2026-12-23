@@ -17,10 +17,10 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 | `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 6h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 3 days, then daily up to 7 days, and never fewer than 4. |
 | `cronjob-nightly-restart.yaml` | 03:00 America/Detroit restart. Also sets the 6-hour backup rhythm (Bedrockifier counts from each start). Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
 | `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is 13h old or more (two missed backups). Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
-| `cronjob-health-watch.yaml` | Every 5 min (`health-watch.sh`). Posts to Discord when the server is not ready for 10 min (and when it is back), when the nightly restart failed or has not run for 26h, and when a new Minecraft version is out (and once the server runs it). Each alert is sent once; what was sent is kept as `minecraft-alerts/*` annotations on the CronJob. |
+| `cronjob-health-watch.yaml` | Every 5 min (`health-watch.sh`). Posts to Discord when the server is not ready for 10 min (and when it is back), when the nightly restart failed or has not run for 26h, when the broadcaster restarted (at most once an hour), and when a new Minecraft version is out (and once the server runs it). Each alert is sent once; what was sent is kept as `minecraft-alerts/*` annotations on the CronJob. |
 | `cronjob-offsite.yaml` | Copies backups to Google Drive 30 min after each backup and thins the copies there (see "Backups"). Script: `offsite-backup.sh`. |
 | `cronjob-restore.yaml` | Two suspended CronJobs you start by hand: `minecraft-restore-request` (see "Restoring") and `minecraft-restore-drill` (see "Restore drill"). Script: `fetch-backup.sh`. |
-| `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. |
+| `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. `run-broadcaster.sh` and a liveness probe restart it when it loses its Xbox session and doesn't recover in about 90 seconds. |
 | `playit.yaml` | playit.gg agent. Public UDP address `147.185.221.221:36925` (`edu-pencil.tun.ply.gg`), forwarded to `192.168.1.196:19132`. BDS tells every client to use it for gameplay. If the tunnel is recreated, update `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` in `deployment.yaml`. |
 | `external-secret-offsite.yaml` | Google Drive login for the offsite copy, from Infisical (`minecraft-offsite-drive-*`). |
 | `external-secret-allowlist.yaml` | Allow-list gamertags from Infisical (`minecraft-allowlist-users`), kept out of this public repo. |
@@ -62,7 +62,7 @@ Merging to `main` deploys by itself; Argo CD takes up to about 10 minutes to pic
 - The nightly restart (03:00).
 - An image update in `deployment.yaml`. These are manual today. Renovate is configured (`.github/renovate.json5`) but had never opened a PR or commit here as of 2026-12-23. If it's ever turned on, its config merges minor, patch and digest updates straight to `main`, so it could restart the server at any time.
 
-Changing only `broadcaster.yaml`, `broadcaster-config.yml` or `playit.yaml` restarts just that piece. A playit restart still interrupts everyone's game.
+Changing only `broadcaster.yaml`, `broadcaster-config.yml`, `run-broadcaster.sh` or `playit.yaml` restarts just that piece. A playit restart still interrupts everyone's game.
 
 To restart by hand: `kubectl -n minecraft-bedrock rollout restart deploy/minecraft-bedrock`
 
@@ -119,7 +119,7 @@ kubectl -n $NS logs deploy/minecraft-playit --tail=20                           
 |---|---|
 | "Multiplayer Connection Failed"; `Relayed` in the broadcaster log but no `Player connected` | The server is giving out the wrong address, or playit is down. Compare `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` with the tunnel, and check that the server restarted after the last change. |
 | **Add Server** with the playit address stays on "Locating server" | Expected. The tunnel carries only UDP, and that screen needs TCP. Use the Friends tab. |
-| The server isn't in anyone's Friends tab | The broadcaster is signed out or down. See "Broadcaster sign-in". |
+| The server isn't in anyone's Friends tab | The broadcaster is signed out, down, or lost its Xbox session (`Session is dead` in its log). It should restart itself within a few minutes. To do it by hand: `kubectl -n $NS rollout restart deploy/minecraft-broadcaster`, which doesn't affect players in the game. If its log shows a code, see "Broadcaster sign-in". |
 | Nobody can join, including you | The allow-list is empty: check that ExternalSecret `minecraft-bedrock-allowlist` is synced. It blocks everyone when the list is missing. |
 | Broadcaster logs `Failed to ping server, falling back to config values` | Harmless. Joins still work; the friends list shows the name and player count from `broadcaster-config.yml`. |
 | Broadcaster fails with `Unable to access jarfile` | It isn't running as UID 1001, the image's own user. |
