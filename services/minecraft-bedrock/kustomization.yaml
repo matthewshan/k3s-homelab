@@ -14,6 +14,7 @@ resources:
   - broadcaster.yaml
   - playit.yaml
   - cronjob-backup-watch.yaml
+  - cronjob-health-watch.yaml
   - cronjob-nightly-restart.yaml
   - networkpolicy.yaml
 
@@ -33,3 +34,6 @@ configMapGenerator:
   - name: minecraft-backup-watch-script
     files:
       - backup-watch.sh
+  - name: minecraft-health-watch-script
+    files:
+      - health-watch.sh
