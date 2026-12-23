@@ -22,9 +22,9 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 
 ## Joining
 
-- **Consoles (Switch, Xbox, PlayStation), anywhere:** add the broadcaster's Xbox account as a friend (Switch and PlayStation: from Minecraft's friends screen, signed in with your Microsoft account). Then **Play → Friends** and join the server listed there.
+- **Any device, anywhere (the only way on Switch, Xbox and PlayStation):** add the broadcaster's Xbox account as a friend (Switch and PlayStation: from Minecraft's friends screen, signed in with your Microsoft account). Then **Play → Friends** and join the server listed there.
 - **Phone or PC at home:** **Play → Servers → Add Server**, address `192.168.1.196`, port `19132`.
-- **Phone or PC away from home:** the same, with the Twingate client connected (resource `minecraft-bedrock`).
+- **Phone or PC away from home:** use the Friends tab as above. **Add Server** also works, but only with the Twingate client connected (resource `minecraft-bedrock`).
 
 Every player must be on the allow-list: Infisical key `minecraft-allowlist-users`, gamertags separated by commas (`Name1,Name2`). After changing it, restart the server (or wait for the 05:00 restart).
 
@@ -38,11 +38,70 @@ The first start (and any expired session) prints a device code:
 kubectl -n minecraft-bedrock logs deploy/minecraft-broadcaster | grep -iE "code|microsoft.com/link"
 ```
 
-Open https://www.microsoft.com/link, enter the code and sign in with the **broadcaster** account, not your own.
+Open https://www.microsoft.com/link, enter the code and sign in with the **broadcaster** account, not your own. The code works for 5 minutes; after that the pod restarts and prints a new one. A successful sign-in logs `Creation of Xbox LIVE session was successful!` and is saved on the `minecraft-broadcaster` volume.
 
 ### Add-ons
 
 Pinned in `install-addons.sh`. To update one, change its URL, sha256 and version there. If a download fails, the installed versions stay in place. Removing an add-on from a world that uses its blocks removes those blocks, so take a backup first.
+
+## Maintaining
+
+### What restarts the server
+
+Merging to `main` deploys by itself; Argo CD takes up to about 10 minutes to pick it up. A restart kicks everyone off for a minute or two, so check who's online first (`send-command list`, below). These cause one:
+
+- Any change to the pod template in `deployment.yaml`, or to `install-addons.sh` or `bedrockifier.yml` (their ConfigMap names change with their content).
+- The nightly restart.
+- An image update in `deployment.yaml`. These are manual today. Renovate is configured (`.github/renovate.json5`) but had never opened a PR or commit here as of 2026-12-23. If it's ever turned on, its config merges minor, patch and digest updates straight to `main`, so it could restart the server at any time.
+
+Changing only `broadcaster.yaml`, `broadcaster-config.yml` or `playit.yaml` restarts just that piece. A playit restart still interrupts everyone's game.
+
+To restart by hand: `kubectl -n minecraft-bedrock rollout restart deploy/minecraft-bedrock`
+
+### Add a friend
+
+1. Add their gamertag to Infisical key `minecraft-allowlist-users`. **No spaces after commas**: a space becomes part of the name. Copy the gamertag exactly as Minecraft shows it, including any number at the end. `Name:XUID` also works, but then every entry must use that form.
+2. The Secret syncs within an hour. To sync now:
+
+   ```sh
+   kubectl -n minecraft-bedrock annotate externalsecret minecraft-bedrock-allowlist force-sync=$(date +%s) --overwrite
+   ```
+
+3. Restart the server after the sync. It reads the list only at startup.
+4. They add the broadcaster's Xbox account as a friend, in the game or at `https://www.xbox.com/play/user/<broadcaster gamertag>`. It accepts by itself. Their first join downloads the add-ons and can take a few minutes.
+
+### After a Minecraft update
+
+- **Server:** updates itself at the next restart (`VERSION=LATEST`). If players get a version mismatch before that, restart it by hand.
+- **Broadcaster:** needs a release that supports the new version. Update it by hand: copy the newest `latest` digest from https://github.com/MCXboxBroadcast/Broadcaster/pkgs/container/standalone into `broadcaster.yaml` and merge. Do this first if the Friends tab stops working after a Minecraft update.
+- **Add-ons:** check that both still load. `Pack Stack` in the server log should list Farmer's Delight and Modern Furniture. Update them in `install-addons.sh` if not.
+
+### If the playit address changes
+
+This happens if the tunnel is deleted and recreated. The tunnel must be a custom **UDP** tunnel to `192.168.1.196`, port `19132`; playit's Minecraft Bedrock tunnel types don't work with this server directly. In `deployment.yaml`, set `SERVER_PUBLIC_IP` to the new IP (a hostname isn't accepted) and `SERVER_UDP_PORTS` to `"<public port>:19132"`.
+
+To stop using playit, set them to `192.168.1.196` and `"19132"`. Only home and Twingate players can join then.
+
+### Troubleshooting
+
+A join has two parts: a TCP join request, then gameplay over UDP. For Friends tab players, the broadcaster passes on the join request and playit carries only the gameplay. Check in that order:
+
+```sh
+NS=minecraft-bedrock
+kubectl -n $NS logs deploy/minecraft-broadcaster -c broadcaster | grep Relayed   # did the join request arrive?
+kubectl -n $NS logs deploy/minecraft-bedrock -c bds | grep Player                 # did the player connect and spawn?
+kubectl -n $NS logs deploy/minecraft-playit --tail=20                             # is the tunnel up? (tunnel_count=1)
+```
+
+| Symptom | Likely cause |
+|---|---|
+| "Multiplayer Connection Failed"; `Relayed` in the broadcaster log but no `Player connected` | The server is giving out the wrong address, or playit is down. Compare `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` with the tunnel, and check that the server restarted after the last change. |
+| **Add Server** with the playit address stays on "Locating server" | Expected. The tunnel carries only UDP, and that screen needs TCP. Use the Friends tab. |
+| The server isn't in anyone's Friends tab | The broadcaster is signed out or down. See "Broadcaster sign-in". |
+| Nobody can join, including you | The allow-list is empty: check that ExternalSecret `minecraft-bedrock-allowlist` is synced. It blocks everyone when the list is missing. |
+| Broadcaster logs `Failed to ping server, falling back to config values` | Harmless. Joins still work; the friends list shows the name and player count from `broadcaster-config.yml`. |
+| Broadcaster fails with `Unable to access jarfile` | It isn't running as UID 1001, the image's own user. |
+| An init container script works on your machine but fails here | The Alpine and curl images use BusyBox. For example, its `tar` honours only the last `-C`. Test with BusyBox. |
 
 ## Everyday commands
 
