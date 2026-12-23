@@ -17,7 +17,7 @@ and the `kustomize-build-with-helm` CMP (`kustomize build --enable-helm`), as pa
 `temporal-worker-controller` Application that the `infrastructure/controllers/*` ApplicationSet
 generates. Both charts are published **OCI-only**; kustomize has pulled `repo: oci://...` since
 v5.2.0 ([kustomize#5167](https://github.com/kubernetes-sigs/kustomize/pull/5167)), and Argo CD
-v3.0.11 bundles 5.6.0.
+v3.6.7 bundles 5.8.3 (with Helm 4.3.3).
 
 | File | What |
 |---|---|
