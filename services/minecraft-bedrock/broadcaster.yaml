@@ -36,12 +36,13 @@ spec:
       labels:
         app.kubernetes.io/name: minecraft-broadcaster
     spec:
-      # The image's "app" user is non-root. Run as a fixed UID so the PVC is
-      # writable (fsGroup) regardless of what UID the image assigned.
+      # Match the image's "app" user (UID/GID 1001). Its home /opt/app, which
+      # holds the jar, is mode 750, so any other UID can't start the app.
+      # fsGroup makes the PVC writable by that group.
       securityContext:
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
       initContainers:
         # The broadcaster reads and may rewrite config.yml in its working
         # directory, so copy the git-managed config onto the PVC each start.
