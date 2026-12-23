@@ -15,7 +15,7 @@ data outlives cluster rebuilds.
 
 ## Sync order
 
-Wave-gated (same pattern as temporal's secret-ready-gate): namespace (−2) →
+Wave-gated: namespace (−2) →
 `ExternalSecret` (−1) → **migrate Job** (0, `Force=true,Replace=true` since
 Jobs are immutable; runs `prisma migrate deploy` to completion) → app
 Deployment/Service/HTTPRoute (1). A failed migration blocks the rollout.

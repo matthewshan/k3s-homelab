@@ -2,7 +2,7 @@
 # pod may only reach what they need: DNS, the kube-apiserver (read-only RBAC)
 # and the public internet. Everything else is denied, including in-cluster
 # Services that rely on network position instead of auth (pc-broker can wake
-# and shut down the PC; Temporal; Langfuse) and LAN hosts (the Postgres VM,
+# and shut down the PC; and others) and LAN hosts (the Postgres VM,
 # the PC, AdGuard, gateway-internal). It is the first policy in the cluster;
 # it selects only the paseo pod, so nothing else changes.
 apiVersion: cilium.io/v2

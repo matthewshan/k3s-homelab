@@ -2,7 +2,6 @@
 # rollout: sync-wave 0 must complete before the wave-1 Deployment syncs.
 # Force+Replace because Jobs are immutable — every sync replaces the finished
 # Job with a fresh run (idempotent when there are no pending migrations).
-# Same wave-gate pattern as services/temporal/secret-ready-gate.yaml.
 apiVersion: batch/v1
 kind: Job
 metadata:

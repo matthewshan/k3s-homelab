@@ -36,8 +36,6 @@ Current rules:
 
 | `drop_counter_reason` | What it drops | Why |
 |---|---|---|
-| `temporal_healthz_probe_noise` | `kube-probe` GETs to `/healthz` in `temporal` ns | Echo logs every probe at error level even on 200 |
-| `temporal_matching_taskqueue_churn` | `Started/Stopped physicalTaskQueueManager` in `temporal` ns | Normal Temporal matching-engine task queue cache eviction |
 | `cilium_agent_endpoint_churn` | INFO endpoint lifecycle chatter on `cilium-agent` | Endpoint regen / port reservation / release/remove fire constantly on Job churn; warn+ retained |
 | `cilium_operator_endpoints_deprecation` | `v1 Endpoints is deprecated` WARN on `cilium-operator` | Upstream chart still uses the old API; nothing actionable here until upgrade |
 | `alloy_helm_reconcile_noise` | `helm.controller` `Reconciled release` in `monitoring` | Normal Alloy operator reconcile loop |
@@ -45,10 +43,6 @@ Current rules:
 | `alloy_cluster_gossip_noise` | `rejoining peers` from `service=cluster` in `monitoring` | Alloy cluster gossip heartbeat |
 | `external_secrets_webhook_cert_noise` | `injecting ca certificate` / `updating webhook config` in `external-secrets` | Webhook cert rotation INFO (~5 min cadence) |
 | `kube_probe_http_access_log_noise` | Any access-log line containing a `"kube-probe/X.Y"` user-agent | Kubelet probe traffic recorded as HTTP access logs; never useful signal |
-
-Known noise not yet filtered:
-
-- **`temporal-secret-ready-gate` Job binding events** flood the cluster-events pipeline. The k8s-monitoring 3.8.1 chart does not expose an `extraLogProcessingStages` hook for `clusterEvents`, so this cannot be filtered in repo without dropping the entire `temporal` namespace from events. Better fix is upstream: stop running the ready-gate hook on every Argo sync.
 
 ## Validating log pipeline changes
 
