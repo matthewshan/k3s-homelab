@@ -4,7 +4,6 @@ Cluster CoreDNS forwards `mattshan.dev` to the AdGuard Home server at `192.168.1
 
 argocd.mattshan.dev 192.168.1.194
 it-tools.mattshan.dev 192.168.1.194
-headlamp.mattshan.dev 192.168.1.194
 longhorn.mattshan.dev 192.168.1.194
 pc.mattshan.dev 192.168.1.194
 paseo.mattshan.dev 192.168.1.194
