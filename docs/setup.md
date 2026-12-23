@@ -177,7 +177,7 @@ kubectl get secret cloudflare-api-token -n cert-manager -o jsonpath='{.data.api-
 ```
 
 ### 8. Let Argo go wild!
-Additonally, look into `infrastructure\monitoring\grafana\README.md` and `services\n8n\README.md`
+Additonally, look into `infrastructure\monitoring\grafana\README.md`
 ```sh
 kubectl apply -f infrastructure/controllers/argocd/projects.yaml
 kubectl apply -f infrastructure/infrastructure-components-appset.yaml -n argocd

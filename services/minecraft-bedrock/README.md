@@ -37,7 +37,7 @@ kubectl -n $NS exec deploy/minecraft-bedrock -c bedrockifier -- ls -lt /data /da
 
 1. Create a webhook in Discord: channel → Edit Channel → Integrations → Webhooks.
 2. Store the URL in Infisical as `minecraft-discord-webhook-url`.
-3. Add an `external-secret.yaml` that creates Secret `minecraft-bedrock-alerts` with key `discord-webhook-url`, following `services/n8n/external-secret.yaml`.
+3. Add an `external-secret.yaml` that creates Secret `minecraft-bedrock-alerts` with key `discord-webhook-url`, following `services/paseo/external-secret.yaml`.
 4. Send a test alert:
 
    ```sh
