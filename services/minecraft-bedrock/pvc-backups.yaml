@@ -1,0 +1,15 @@
+# Bedrockifier .mcworld backups and the pre-start snapshots.
+# Same Longhorn disk as the data volume, so this protects against griefing,
+# bad add-ons and bad upgrades, not disk loss. Offsite copies come later.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-bedrock-backups
+  namespace: minecraft-bedrock
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: longhorn

@@ -1,0 +1,24 @@
+# NetherNet (Bedrock 26.60+): clients make a TCP signaling request on 19132,
+# then play over WebRTC on UDP 19132 (server-udp-ports defaults to server-port).
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-bedrock
+  namespace: minecraft-bedrock
+  annotations:
+    lbipam.cilium.io/ips: 192.168.1.196
+spec:
+  type: LoadBalancer
+  # Keep client source IPs, which BDS logs and WebRTC relies on.
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: minecraft-bedrock
+  ports:
+    - name: signaling
+      protocol: TCP
+      port: 19132
+      targetPort: signaling
+    - name: gameplay
+      protocol: UDP
+      port: 19132
+      targetPort: gameplay

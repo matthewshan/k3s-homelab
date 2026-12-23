@@ -1,0 +1,23 @@
+# Bedrockifier talks to itzg's SSH remote console inside the pod and runs
+# save hold / save query / save resume, copying each file truncated to the
+# length BDS reports. Format reference:
+# https://github.com/Kaiede/Bedrockifier/wiki/Configuration-File
+containers:
+  bedrock:
+    - name: minecraft-bedrock
+      ssh: 127.0.0.1:2222
+      # itzg writes a fresh random password here on every server start.
+      passwordFile: /server/.remote-console.yaml
+      worlds:
+        - /server/worlds/survival
+schedule:
+  interval: 3h
+  # First backup a few minutes after start, once BDS is up. On the very
+  # first start itzg also downloads the server, which takes a minute.
+  startupDelay: 5m
+  runInitialBackup: true
+trim:
+  # Keep every backup for 2 days, then one per day up to 14 days.
+  trimDays: 2
+  keepDays: 14
+  minKeep: 4
