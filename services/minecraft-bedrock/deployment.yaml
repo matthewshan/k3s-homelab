@@ -68,6 +68,30 @@ spec:
               memory: 32Mi
             limits:
               memory: 256Mi
+        # Restores a backup if one was requested with the
+        # minecraft-restore-request CronJob (README.md, "Restoring"). Does
+        # nothing otherwise. Runs while BDS is stopped, so it never fights Argo
+        # CD's self-heal the way scaling the Deployment to 0 would.
+        - name: restore-world
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "/scripts/restore-world.sh"]
+          env:
+            - name: LEVEL_NAME
+              value: survival
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: backups
+              mountPath: /backups
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
         # Installs the pinned add-ons (Modern Furniture, Farmer's Delight) and
         # registers them with the world. Downloads once, then uses the cache
         # on the data volume. See install-addons.sh.
@@ -133,6 +157,10 @@ spec:
               value: survival
             - name: DIFFICULTY
               value: easy
+            # Lets operators use commands like /give and /tp. Turns off
+            # achievements. Turning them back on later means editing level.dat.
+            - name: ALLOW_CHEATS
+              value: "true"
             - name: MAX_PLAYERS
               value: "10"
             # Only listed gamertags can join. The list lives in Infisical
@@ -147,14 +175,28 @@ spec:
                   name: minecraft-bedrock-allowlist
                   key: users
                   optional: true
+            # Operators, as XUIDs from Infisical (minecraft-ops). When set, every
+            # start rebuilds permissions.json from this list.
+            - name: OPS
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-bedrock-ops
+                  key: ops
+                  optional: true
             - name: ONLINE_MODE
               value: "true"
             - name: TEXTUREPACK_REQUIRED
               value: "true"
-            # BDS defaults to 32 chunks. 10 is easier on Switch 1 and on the
-            # node's memory.
+            # BDS defaults to 32 chunks. 12 is a compromise for Switch 1 and the
+            # node's memory. Go back to 10 if players get slow server warnings.
             - name: VIEW_DISTANCE
-              value: "10"
+              value: "12"
+            # Chunks around each player that keep running (simulation distance).
+            # At 4, wild animals vanish 44 blocks away; at 6 they can last out to
+            # 128. About twice the work per player of 4, so go back to 4 first if
+            # players get slow server warnings.
+            - name: TICK_DISTANCE
+              value: "6"
             # NetherNet gameplay address, as public:local ports. Every client is
             # told to send gameplay to SERVER_PUBLIC_IP on the public port, so
             # these two must match the playit.gg UDP tunnel
@@ -192,6 +234,7 @@ spec:
                           sleep 15
                           send-command gamerule keepinventory true
                           send-command gamerule mobgriefing false
+                          send-command gamerule showcoordinates true
                           send-command time set day
                           exit 0
                         fi
@@ -224,9 +267,12 @@ spec:
           resources:
             # Measured on 1.26.71.1: ~350 MB idle vanilla, ~470 MB with both
             # add-ons. Players and loaded chunks add more.
+            # 1.5 cores keeps the game ahead of other work on the node. There is
+            # no CPU limit, so it can use more when the node is idle. The node has
+            # 4 cores: if requests don't fit, the pod stays Pending.
             requests:
-              cpu: 500m
-              memory: 768Mi
+              cpu: 1500m
+              memory: 1536Mi
             limits:
               memory: 2Gi
           volumeMounts:

@@ -9,13 +9,12 @@ that repo's CI; deployment contract details live in its `docs/deployment.md`.
 
 PostgreSQL on the LAN Postgres VM (provisioned by
 [`ansible/postgres-vm`](../../ansible/postgres-vm/README.md)), reached
-directly via the `DATABASE_URL` secret — no in-cluster database. This is
-intentionally **not** the shared in-cluster `postgresql` component: the app's
-data outlives cluster rebuilds.
+directly via the `DATABASE_URL` secret. It is intentionally outside the
+cluster, so the app's data outlives cluster rebuilds.
 
 ## Sync order
 
-Wave-gated (same pattern as temporal's secret-ready-gate): namespace (−2) →
+Wave-gated: namespace (−2) →
 `ExternalSecret` (−1) → **migrate Job** (0, `Force=true,Replace=true` since
 Jobs are immutable; runs `prisma migrate deploy` to completion) → app
 Deployment/Service/HTTPRoute (1). A failed migration blocks the rollout.

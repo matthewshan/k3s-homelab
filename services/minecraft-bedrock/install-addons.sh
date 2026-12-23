@@ -34,9 +34,29 @@ FD_BP_UUID="d0131071-9ec1-edcd-6871-857c700703d8"; FD_BP_VER="5, 0, 5"
 FD_RP_UUID="98836a6c-fe16-60f4-87a4-5afb6439bd9f"; FD_RP_VER="5, 0, 5"
 
 marker="${MF_BP_SHA} ${MF_RP_SHA} ${FD_SHA}"
-mkdir -p "${CACHE}" "${WORLD}"
+# BDS creates the pack folders on its first install, but on an empty volume
+# (after a disk loss, or in the restore drill) this runs before that.
+mkdir -p "${CACHE}" "${WORLD}" "${DATA}/behavior_packs" "${DATA}/resource_packs"
+
+# Registers the add-ons with the world. Also runs when they're already
+# installed, so a world restored from an older backup always gets them.
+register() {
+  cat > "${WORLD}/world_behavior_packs.json" <<EOF
+[
+  {"pack_id": "${MF_BP_UUID}", "version": [${MF_BP_VER}]},
+  {"pack_id": "${FD_BP_UUID}", "version": [${FD_BP_VER}]}
+]
+EOF
+  cat > "${WORLD}/world_resource_packs.json" <<EOF
+[
+  {"pack_id": "${MF_RP_UUID}", "version": [${MF_RP_VER}]},
+  {"pack_id": "${FD_RP_UUID}", "version": [${FD_RP_VER}]}
+]
+EOF
+}
 
 if [ -f "${CACHE}/.installed" ] && [ "$(cat "${CACHE}/.installed")" = "${marker}" ]; then
+  register
   echo "add-ons already installed at the pinned versions"
   exit 0
 fi
@@ -90,18 +110,7 @@ place "${stage}/mf-rp" "${MF_RP_UUID}" "${DATA}/resource_packs/modern_furniture_
 place "${stage}/fd/B" "${FD_BP_UUID}" "${DATA}/behavior_packs/farmers_delight_bp"
 place "${stage}/fd/R" "${FD_RP_UUID}" "${DATA}/resource_packs/farmers_delight_rp"
 
-cat > "${WORLD}/world_behavior_packs.json" <<EOF
-[
-  {"pack_id": "${MF_BP_UUID}", "version": [${MF_BP_VER}]},
-  {"pack_id": "${FD_BP_UUID}", "version": [${FD_BP_VER}]}
-]
-EOF
-cat > "${WORLD}/world_resource_packs.json" <<EOF
-[
-  {"pack_id": "${MF_RP_UUID}", "version": [${MF_RP_VER}]},
-  {"pack_id": "${FD_RP_UUID}", "version": [${FD_RP_VER}]}
-]
-EOF
+register
 
 echo "${marker}" > "${CACHE}/.installed"
 echo "add-ons installed and registered with world ${LEVEL_NAME}"

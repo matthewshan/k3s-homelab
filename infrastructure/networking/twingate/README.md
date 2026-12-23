@@ -52,7 +52,6 @@ The repo intentionally keeps user and service-account membership out of Git. Aft
 The browser resource targets `*.mattshan.dev`, which covers the existing internal Gateway hostnames such as:
 
 - `argocd.mattshan.dev`
-- `headlamp.mattshan.dev`
 - `it-tools.mattshan.dev`
 - `longhorn.mattshan.dev`
 

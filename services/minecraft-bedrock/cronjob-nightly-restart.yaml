@@ -38,7 +38,7 @@ metadata:
   name: minecraft-nightly-restart
   namespace: minecraft-bedrock
 spec:
-  schedule: "0 5 * * *"
+  schedule: "0 3 * * *"
   timeZone: America/Detroit
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1

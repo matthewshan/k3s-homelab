@@ -1,0 +1,276 @@
+# Restore tools. Both CronJobs are suspended and never run on a schedule; you
+# start them by hand with `kubectl create job --from=cronjob/...`. The steps
+# are in README.md, "Restoring" and "Restore drill".
+#
+# SOURCE picks the backup (see fetch-backup.sh): list, latest (default), a file on
+# the backups volume, offsite, or offsite:<file>.
+#
+# minecraft-restore-request: checks the backup and writes a restore request
+# to the backups volume. The next server start restores it (init container
+# restore-world in deployment.yaml).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-restore-request
+  namespace: minecraft-bedrock
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: request
+              image: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  sh /scripts/fetch-backup.sh || exit 1
+                  if [ "$SOURCE" != list ]; then
+                    echo "Next: kubectl -n minecraft-bedrock rollout restart deploy/minecraft-bedrock"
+                  fi
+              env:
+                - name: SOURCE
+                  value: latest
+                - name: TZ
+                  value: America/Detroit
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                - name: offsite
+                  mountPath: /secret
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: minecraft-bedrock-backups
+            - name: offsite
+              secret:
+                secretName: minecraft-offsite
+                optional: true
+            - name: scripts
+              configMap:
+                name: minecraft-bedrock-backup-scripts
+---
+# minecraft-restore-drill: restores a backup into a throwaway volume, installs
+# the add-ons the same way the server does, starts a second BDS on it and
+# checks that the world, both add-ons and the pause pack load. Nobody can join it (empty
+# allow-list and no Service). Leaves the live server and its volumes alone,
+# apart from reading the backups. It needs about 500 MB of RAM for a few
+# minutes, so run it when nobody is playing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-restore-drill
+  namespace: minecraft-bedrock
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1200
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          initContainers:
+            - name: fetch
+              image: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command: ["/bin/sh", "/backup-scripts/fetch-backup.sh"]
+              env:
+                - name: SOURCE
+                  value: latest
+                - name: TZ
+                  value: America/Detroit
+                - name: STAGE
+                  value: /scratch
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+                - name: scratch
+                  mountPath: /scratch
+                - name: offsite
+                  mountPath: /secret
+                  readOnly: true
+                - name: backup-scripts
+                  mountPath: /backup-scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+            - name: restore-world
+              image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+              command: ["/bin/sh", "-c"]
+              args:
+                # In the live server a failed restore keeps the old world; in
+                # the drill it must fail.
+                - |
+                  sh /scripts/restore-world.sh
+                  [ -f /data/worlds/survival/level.dat ] || { echo "DRILL FAILED: restore"; exit 1; }
+              env:
+                - name: LEVEL_NAME
+                  value: survival
+                - name: REQUEST
+                  value: /scratch/restore-request
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+                - name: scratch
+                  mountPath: /scratch
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                limits:
+                  memory: 256Mi
+            - name: install-addons
+              image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+              command: ["/bin/sh", "/scripts/install-addons.sh"]
+              env:
+                - name: LEVEL_NAME
+                  value: survival
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                limits:
+                  memory: 256Mi
+            - name: install-pause-pack
+              image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+              command: ["/bin/sh", "/scripts/install-pause-pack.sh"]
+              env:
+                - name: LEVEL_NAME
+                  value: survival
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+          containers:
+            - name: bds
+              image: docker.io/itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  # Start the image's normal entrypoint, wait for BDS, check, stop.
+                  # A FIFO keeps the server's stdin open without a helper process.
+                  mkfifo /tmp/stdin
+                  exec 3<>/tmp/stdin
+                  /opt/demoter-entry.sh <&3 > /tmp/bds.log 2>&1 &
+                  pid=$!
+                  for i in $(seq 1 180); do
+                    grep -q "Server started" /tmp/bds.log && break
+                    kill -0 "$pid" 2>/dev/null || break
+                    sleep 5
+                  done
+                  grep -E "Level Name|Pack Stack|Server started|ERROR" /tmp/bds.log | cut -c1-300
+                  fail=""
+                  grep -q "Server started" /tmp/bds.log || fail="${fail} server-did-not-start"
+                  grep -q "Level Name: survival" /tmp/bds.log || fail="${fail} wrong-world"
+                  grep "Pack Stack" /tmp/bds.log | grep -q "d0131071-9ec1-edcd-6871-857c700703d8" || fail="${fail} farmers-delight-missing"
+                  grep "Pack Stack" /tmp/bds.log | grep -q "3372f9e4-e31e-440a-bf8e-ea45c1f1d9a5" || fail="${fail} modern-furniture-missing"
+                  grep "Pack Stack" /tmp/bds.log | grep -q "5b0c3a86-6f0e-4a1f-9a55-0a5f6d0d7c11" || fail="${fail} pause-pack-missing"
+                  kill -TERM "$pid" 2>/dev/null
+                  for i in $(seq 1 12); do kill -0 "$pid" 2>/dev/null || break; sleep 5; done
+                  if [ -n "$fail" ]; then
+                    echo "DRILL FAILED:${fail}"
+                    tail -n 40 /tmp/bds.log
+                    exit 1
+                  fi
+                  echo "DRILL PASSED: the backup restores, BDS loads world survival with both add-ons and the pause pack"
+              env:
+                - name: EULA
+                  value: "TRUE"
+                - name: VERSION
+                  value: LATEST
+                - name: SERVER_NAME
+                  value: Restore drill
+                - name: LEVEL_NAME
+                  value: survival
+                - name: GAMEMODE
+                  value: survival
+                - name: DIFFICULTY
+                  value: easy
+                - name: ALLOW_LIST
+                  value: "true"
+                - name: ONLINE_MODE
+                  value: "true"
+                - name: TEXTUREPACK_REQUIRED
+                  value: "true"
+                - name: VIEW_DISTANCE
+                  value: "4"
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+              resources:
+                requests:
+                  cpu: 200m
+                  memory: 384Mi
+                limits:
+                  # The node also runs the live server.
+                  cpu: "1"
+                  memory: 1Gi
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: minecraft-bedrock-backups
+                readOnly: true
+            - name: offsite
+              secret:
+                secretName: minecraft-offsite
+                optional: true
+            - name: scratch
+              emptyDir: {}
+            - name: data
+              emptyDir:
+                sizeLimit: 3Gi
+            - name: scripts
+              configMap:
+                name: minecraft-bedrock-scripts
+            - name: backup-scripts
+              configMap:
+                name: minecraft-bedrock-backup-scripts

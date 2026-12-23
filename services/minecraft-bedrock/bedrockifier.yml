@@ -11,13 +11,17 @@ containers:
       worlds:
         - /server/worlds/survival
 schedule:
-  interval: 3h
+  # Every 6h from each start. The nightly restart is at 03:00, so backups
+  # land at about 03:05, 09:05, 15:05 and 21:05. (Bedrockifier can't anchor
+  # an interval to a time of day; `daily` takes a single time.)
+  interval: 6h
   # First backup a few minutes after start, once BDS is up. On the very
   # first start itzg also downloads the server, which takes a minute.
   startupDelay: 5m
   runInitialBackup: true
 trim:
-  # Keep every backup for 2 days, then one per day up to 14 days.
-  trimDays: 2
-  keepDays: 14
+  # Keep every backup for 3 days, then one per day up to 7 days. Weekly
+  # copies for 4 weeks are kept offsite only (cronjob-offsite.yaml).
+  trimDays: 3
+  keepDays: 7
   minKeep: 4

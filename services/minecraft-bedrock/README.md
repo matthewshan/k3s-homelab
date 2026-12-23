@@ -3,22 +3,28 @@
 A Bedrock Dedicated Server (BDS) via [`itzg/minecraft-bedrock-server`](https://github.com/itzg/docker-minecraft-bedrock-server), with live backups by [Bedrockifier](https://github.com/Kaiede/Bedrockifier).
 The design, decisions and test results are in [`docs/plans/minecraft-bedrock-server-plan.md`](../../docs/plans/minecraft-bedrock-server-plan.md).
 
-Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcast) are in place. Players connect to gameplay through a playit.gg tunnel, so no router port forward is needed. Offsite backups and the full runbook come later.
+Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcast) are in place. Players connect to gameplay through a playit.gg tunnel, so no router port forward is needed. Offsite backups to Google Drive run after each backup (see "Offsite backups").
 
 ## What runs here
 
 | Piece | What it does |
 |---|---|
-| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
+| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off, coordinates shown**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
+| `deployment.yaml` → `restore-world` | Init container. Restores a backup when one was requested (see "Restoring"); otherwise does nothing. See `restore-world.sh`. |
 | `deployment.yaml` → `install-addons` | Init container. Installs the pinned add-ons (Modern Furniture 14.6, Farmer's Delight 5.0.5) from the authors' own sources, checksum-verified, cached in `/data/addons`, and registers them with the world. See `install-addons.sh`. |
 | `deployment.yaml` → `install-pause-pack` | Init container. Installs our own small behavior pack (`pause-when-empty.js`), which stops day/night and weather while nobody is online. The server itself keeps running, because it has to be up for anyone to join. If you remove the pack, run `gamerule dodaylightcycle true` and `gamerule doweathercycle true` once, or the clock may stay stopped. |
-| `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 3h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 2 days, then daily for 14 days, and never fewer than 4. |
-| `cronjob-nightly-restart.yaml` | 05:00 America/Detroit restart. Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
-| `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is more than 8h old. Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
+| `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 6h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 3 days, then daily up to 7 days, and never fewer than 4. |
+| `cronjob-nightly-restart.yaml` | 03:00 America/Detroit restart. Also sets the 6-hour backup rhythm (Bedrockifier counts from each start). Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
+| `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is 13h old or more (two missed backups). Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
+| `cronjob-health-watch.yaml` | Every 5 min (`health-watch.sh`). Posts to Discord when the server is not ready for 10 min (and when it is back), when the nightly restart failed or has not run for 26h, and when a new Minecraft version is out (and once the server runs it). Each alert is sent once; what was sent is kept as `minecraft-alerts/*` annotations on the CronJob. |
+| `cronjob-offsite.yaml` | Copies backups to Google Drive 30 min after each backup and thins the copies there (see "Backups"). Script: `offsite-backup.sh`. |
+| `cronjob-restore.yaml` | Two suspended CronJobs you start by hand: `minecraft-restore-request` (see "Restoring") and `minecraft-restore-drill` (see "Restore drill"). Script: `fetch-backup.sh`. |
 | `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. |
 | `playit.yaml` | playit.gg agent. Public UDP address `147.185.221.221:36925` (`edu-pencil.tun.ply.gg`), forwarded to `192.168.1.196:19132`. BDS tells every client to use it for gameplay. If the tunnel is recreated, update `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` in `deployment.yaml`. |
+| `external-secret-offsite.yaml` | Google Drive login for the offsite copy, from Infisical (`minecraft-offsite-drive-*`). |
 | `external-secret-allowlist.yaml` | Allow-list gamertags from Infisical (`minecraft-allowlist-users`), kept out of this public repo. |
+| `external-secret-ops.yaml` | Operators' XUIDs from Infisical (`minecraft-ops`). |
 | `networkpolicy.yaml` | Cilium egress rules. BDS, playit and the broadcaster may reach DNS and the public internet; playit and the broadcaster may also reach BDS, and BDS may send UDP to home-network players. Other in-cluster Services and the LAN are denied. Ingress is not restricted. The namespace also enforces the Pod Security `baseline` level. |
 | `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. playit forwards to it, and home or Twingate clients use it for the TCP join request. |
 
@@ -28,7 +34,7 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 - **Phone or PC at home:** **Play → Servers → Add Server**, address `192.168.1.196`, port `19132`.
 - **Phone or PC away from home:** use the Friends tab as above. **Add Server** also works, but only with the Twingate client connected (resource `minecraft-bedrock`).
 
-Every player must be on the allow-list: Infisical key `minecraft-allowlist-users`, gamertags separated by commas (`Name1,Name2`). After changing it, restart the server (or wait for the 05:00 restart).
+Every player must be on the allow-list: Infisical key `minecraft-allowlist-users`, gamertags separated by commas (`Name1,Name2`). After changing it, restart the server (or wait for the 03:00 restart).
 
 Common reasons a friend can't join: Xbox privacy settings block multiplayer or cross-network play (child accounts especially), their gamertag isn't on the allow-list, or Switch Online / PlayStation Plus has lapsed.
 
@@ -52,8 +58,8 @@ Pinned in `install-addons.sh`. To update one, change its URL, sha256 and version
 
 Merging to `main` deploys by itself; Argo CD takes up to about 10 minutes to pick it up. A restart kicks everyone off for a minute or two, so check who's online first (`send-command list`, below). These cause one:
 
-- Any change to the pod template in `deployment.yaml`, or to `bedrockifier.yml`, the install scripts or the pause pack (their ConfigMap names change with their content).
-- The nightly restart.
+- Any change to the pod template in `deployment.yaml`, or to `bedrockifier.yml`, the install scripts, `restore-world.sh` or the pause pack (their ConfigMap names change with their content).
+- The nightly restart (03:00).
 - An image update in `deployment.yaml`. These are manual today. Renovate is configured (`.github/renovate.json5`) but had never opened a PR or commit here as of 2026-12-23. If it's ever turned on, its config merges minor, patch and digest updates straight to `main`, so it could restart the server at any time.
 
 Changing only `broadcaster.yaml`, `broadcaster-config.yml` or `playit.yaml` restarts just that piece. A playit restart still interrupts everyone's game.
@@ -71,6 +77,20 @@ To restart by hand: `kubectl -n minecraft-bedrock rollout restart deploy/minecra
 
 3. Restart the server after the sync. It reads the list only at startup.
 4. They add the broadcaster's Xbox account as a friend, in the game or at `https://www.xbox.com/play/user/<broadcaster gamertag>`. It accepts by itself. Their first join downloads the add-ons and can take a few minutes.
+
+### Change players without a restart
+
+```sh
+mc() { kubectl -n minecraft-bedrock exec deploy/minecraft-bedrock -c bds -- send-command "$*"; }
+mc 'allowlist add "Name"'      # or: allowlist remove "Name"
+mc 'op "Name"'                 # or: deop "Name"
+mc changesetting allow-cheats true   # until the next restart; ALLOW_CHEATS in deployment.yaml makes it stick
+```
+
+**These last only until the next restart.** Every start rebuilds both lists from Infisical, so change the keys there too:
+
+- Allow-list: `minecraft-allowlist-users`, gamertags.
+- Operators: `minecraft-ops`, Xbox user IDs (XUIDs) separated by commas, no spaces. The server log shows a player's XUID when they join (`Player connected: Name, xuid: …`).
 
 ### After a Minecraft update
 
@@ -126,10 +146,102 @@ kubectl -n $NS exec deploy/minecraft-bedrock -c bedrockifier -- ls -lt /data /da
    kubectl -n minecraft-bedrock create job --from=cronjob/minecraft-alert-test alert-test
    ```
 
-## Restoring (short version; the full runbook comes in PR C)
+## Backups
 
-1. `kubectl -n minecraft-bedrock scale deploy/minecraft-bedrock --replicas=0`
-2. Start a temporary pod that mounts both `minecraft-bedrock-data` and `minecraft-bedrock-backups`.
-3. Move `worlds/survival` aside. Then either unzip a `.mcworld` into `worlds/survival/`, or `tar -xzf prestart/prestart-<ts>.tar.gz -C /data`.
-4. To roll back a bad BDS upgrade, set `VERSION` to the build named in the matching `prestart-<ts>.server-version.txt`.
-5. Delete the temporary pod, then scale back to 1.
+| Where | What | Kept |
+|---|---|---|
+| Backups volume, top level | Bedrockifier `.mcworld`, every 6h (about 03:05, 09:05, 15:05, 21:05) | all for 3 days, then 1 per day up to 7 days |
+| Backups volume, `prestart/` | world tarball taken while the server is stopped, before every start (so daily at 03:00) | last 7 |
+| Google Drive, folder `minecraft-bedrock-backups` | copies of both, uploaded 30 min after each backup | all for 3 days, 1 per day up to 7 days, 1 per week up to 4 weeks |
+
+The backups volume is on the same disk as the world, so only the Google Drive copy survives a disk loss. The offsite job uses `rclone copy` (never `sync`) and never overwrites a file, so a wiped or griefed world can't wipe the offsite copies. It stops thinning if no recent backups reach Drive, so the last good copies are never aged out. It posts to Discord if it fails.
+
+Backup files are named after when they were taken: `survival.20261223-030500.mcworld` (Detroit time) and `prestart/prestart-20261223-080000.tar.gz` (UTC).
+
+## Offsite backups (Google Drive)
+
+`cronjob-offsite.yaml` runs `offsite-backup.sh` in the rclone image. One-time setup, already done; repeat it only to use another Google account or project:
+
+1. **Google Cloud** (console.cloud.google.com): create project `minecraft-backups`, enable the **Google Drive API**. In **Google Auth Platform**: Get started (External), then **Audience → Publish app**. It must say **In production**: in Testing mode Google expires the login after 7 days. Then **Clients → Create client**, type **Web application**, redirect URI `https://developers.google.com/oauthplayground`.
+2. **Login token** (developers.google.com/oauthplayground): gear icon → **Use your own OAuth credentials** → client ID and secret. Scope `https://www.googleapis.com/auth/drive.file` → **Authorize APIs** → sign in (Advanced → Go to minecraft-backups) → **Exchange authorization code for tokens** → copy the **refresh token**.
+3. **Infisical:** `minecraft-offsite-drive-client-id`, `minecraft-offsite-drive-client-secret`, `minecraft-offsite-drive-refresh-token`.
+4. **Repo:** `external-secret-offsite.yaml` turns them into Secret `minecraft-offsite` (`rclone.conf` and `destination`). To pause the copies, set `suspend: true` in `cronjob-offsite.yaml` and merge. Argo CD self-heals, so suspending by hand with kubectl doesn't stick.
+5. **Test run:**
+
+   ```sh
+   kubectl -n minecraft-bedrock create job --from=cronjob/minecraft-offsite-backup offsite-test
+   kubectl -n minecraft-bedrock logs -f job/offsite-test
+   ```
+
+The `drive.file` scope only lets rclone see files it created, not the rest of the Drive. Thinned files go to the Drive trash for 30 days. If the job starts failing with `invalid_grant` (password change, revoked access, or the app was left in Testing), repeat step 2 and update the refresh token in Infisical.
+
+## Restoring
+
+A restore happens inside the server pod while BDS is stopped: the `restore-world` init container (`restore-world.sh`) runs after `prestart-snapshot` and before `install-addons`. **Don't scale the Deployment to 0**: Argo CD's self-heal scales it straight back up, in the middle of your restore.
+
+`SOURCE` picks the backup:
+
+| `SOURCE` | Backup |
+|---|---|
+| `list` | lists the backups on the volume and on Google Drive, restores nothing |
+| `latest` | newest `.mcworld` on the backups volume |
+| `survival.20261223-080500.mcworld` | that file on the backups volume |
+| `prestart/prestart-20261223-030000.tar.gz` | a pre-start snapshot |
+| `offsite` | newest `.mcworld` on Google Drive |
+| `offsite:survival.20261223-080500.mcworld` | that file on Google Drive (also works with `prestart/…`) |
+
+1. See what's there:
+
+   ```sh
+   NS=minecraft-bedrock
+   kubectl -n $NS create job --from=cronjob/minecraft-restore-request restore-list --dry-run=client -o yaml \
+     | sed 's|value: latest|value: list|' | kubectl apply -f -
+   kubectl -n $NS logs -f job/restore-list
+   ```
+
+2. Request the restore (replace `latest` in the `sed` with your `SOURCE`). The job checks that the file is a valid world and puts a copy in `restore/` on the backups volume, so pruning can't delete it before the restart:
+
+   ```sh
+   kubectl -n $NS create job --from=cronjob/minecraft-restore-request restore-1 --dry-run=client -o yaml \
+     | sed 's|value: latest|value: survival.20261223-080500.mcworld|' | kubectl apply -f -
+   kubectl -n $NS logs -f job/restore-1        # expect "restore requested: …"
+   ```
+
+3. Restart the server. This kicks everyone off for about a minute:
+
+   ```sh
+   kubectl -n $NS rollout restart deploy/minecraft-bedrock
+   kubectl -n $NS logs deploy/minecraft-bedrock -c restore-world   # expect "restored …"
+   ```
+
+   If it says `RESTORE FAILED`, the server started with the world it had, and the request is kept as `restore-request.failed-<time>` on the backups volume.
+
+4. Undo: the replaced world is kept in `worlds/.before-restore` until the next restore, and the pre-start snapshot taken just before the restore has it too. Restore that snapshot the same way.
+
+Finished jobs delete themselves after a day (`kubectl -n $NS delete job restore-1` to do it sooner).
+
+**After a disk loss:** Argo CD recreates the volumes empty, and the server starts a brand-new world. Its backups go to Drive too, so `offsite` may pick the new, empty world. Use `list`, then `offsite:<file>` with the last backup from before the loss. Secret `minecraft-offsite` comes back from Infisical by itself.
+
+**Rolling back a bad BDS upgrade:** each snapshot has a `prestart-<time>.server-version.txt` naming the BDS build it ran (e.g. `bedrock_server-1.26.71.1`). Set `VERSION` in `deployment.yaml` to that number (e.g. `1.26.71.1`) and merge. If the new version already opened the world, also restore the snapshot from before the upgrade. Consoles auto-update and can't join an older server, so treat this as temporary.
+
+## Restore drill
+
+`minecraft-restore-drill` restores a backup into a throwaway volume, installs the add-ons the same way the server does, starts a second BDS on it and checks that world `survival`, both add-ons and the pause pack load. Nobody can join it, and the live server isn't touched. It needs about 500 MB of RAM for a few minutes, so run it when nobody is playing.
+
+```sh
+NS=minecraft-bedrock
+kubectl -n $NS create job --from=cronjob/minecraft-restore-drill drill-1       # newest local backup
+# or from Google Drive:
+kubectl -n $NS create job --from=cronjob/minecraft-restore-drill drill-1 --dry-run=client -o yaml \
+  | sed 's|value: latest|value: offsite|' | kubectl apply -f -
+kubectl -n $NS logs -f job/drill-1 -c bds     # expect "DRILL PASSED" (the first run downloads BDS, about 2 min)
+```
+
+If it fails at an earlier step, check `-c fetch`, `-c restore-world`, `-c install-addons` or `-c install-pause-pack`.
+
+| Date | Where | Source | Result |
+|---|---|---|---|
+| 2026-12-23 | agent workspace, BusyBox + BDS 1.26.71.1, test world | local `.mcworld` and `prestart` tarball | passed: restore, add-on registration, BDS started with both add-ons; drill check passed, and failed when an add-on was missing |
+| 2026-12-23 | agent workspace, BusyBox scripts only (no BDS) | snapshots from before and after the add-ons | passed: empty volume, rerun and restore all register both add-ons and the pause pack. Loading the pause pack in BDS is still to be checked by the drill |
+| | cluster | latest local | not run yet |
+| | cluster | offsite | not run yet |
