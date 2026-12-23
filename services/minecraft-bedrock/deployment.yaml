@@ -68,6 +68,27 @@ spec:
               memory: 32Mi
             limits:
               memory: 256Mi
+        # Installs the pinned add-ons (Modern Furniture, Farmer's Delight) and
+        # registers them with the world. Downloads once, then uses the cache
+        # on the data volume. See install-addons.sh.
+        - name: install-addons
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "/scripts/install-addons.sh"]
+          env:
+            - name: LEVEL_NAME
+              value: survival
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
       containers:
         - name: bds
           image: docker.io/itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
@@ -94,11 +115,18 @@ spec:
               value: easy
             - name: MAX_PLAYERS
               value: "10"
-            # Off while the server is LAN-only (PR A). Turned on with the
-            # players' gamertags before MCXboxBroadcast or a port forward
-            # makes it reachable from outside the house.
+            # Only listed gamertags can join. The list lives in Infisical
+            # (minecraft-allowlist-users, e.g. "Name1,Name2") so gamertags stay
+            # out of this public repo. If the Secret is missing, the allow-list
+            # stays on and empty: nobody can join (fails closed).
             - name: ALLOW_LIST
-              value: "false"
+              value: "true"
+            - name: ALLOW_LIST_USERS
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-bedrock-allowlist
+                  key: users
+                  optional: true
             - name: ONLINE_MODE
               value: "true"
             - name: TEXTUREPACK_REQUIRED
@@ -220,3 +248,6 @@ spec:
         - name: bedrockifier-config
           configMap:
             name: minecraft-bedrock-bedrockifier
+        - name: scripts
+          configMap:
+            name: minecraft-bedrock-scripts

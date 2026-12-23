@@ -1,0 +1,45 @@
+# MCXboxBroadcast standalone config (config-version 9, build 167).
+# Keys mirror core/configs/CoreConfig.java upstream. Unknown keys are ignored
+# silently, so check spelling against that file when changing anything.
+#
+# The broadcaster shows the server as a joinable Xbox Live session for friends
+# of its (separate) Microsoft account. When a friend taps Join, it relays the
+# join offer to BDS's NetherNet signaling endpoint inside the cluster; gameplay
+# then goes straight from the console to BDS.
+session:
+  # BDS signaling endpoint (TCP 19132), reached inside the cluster.
+  remote-address: minecraft-bedrock.minecraft-bedrock.svc.cluster.local
+  remote-port: "19132"
+  # Xbox rate limits: no lower than 20 seconds.
+  update-interval: 30
+  # Read MOTD, player count and max players from BDS.
+  query-server: true
+  # If the query fails, still broadcast using session-info below.
+  config-fallback: true
+  session-info:
+    host-name: Homelab Bedrock
+    world-name: survival
+    game-mode: Survival
+    players: 0
+    max-players: 10
+  hide-old-sessions: true
+  allow-ipv6: false
+friend-sync:
+  update-interval: 60
+  # Accept friend requests to the broadcaster account automatically. Joining
+  # still requires being on the server allow-list.
+  auto-friend: true
+  initial-invite: true
+  expiry:
+    # Don't unfriend players who haven't joined in a while.
+    enabled: false
+    days: 15
+    check: 1800
+notifications:
+  # Posts when the Xbox session expires and the account must sign in again.
+  # For Discord, append "/slack" to the webhook URL. Enabled later.
+  enabled: false
+  webhook-url: ""
+debug-mode: false
+suppress-session-update-message: true
+config-version: 9
