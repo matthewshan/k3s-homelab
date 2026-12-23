@@ -9,7 +9,7 @@ Status: **PR A (server + backups, LAN only).** Add-ons and console joining (MCXb
 
 | Piece | What it does |
 |---|---|
-| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
+| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on**. Gamerules are re-applied on every start by a `postStart` hook; to add one, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
 | `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 3h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 2 days, then daily for 14 days, and never fewer than 4. |
 | `cronjob-nightly-restart.yaml` | 05:00 America/Detroit restart. Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |

@@ -125,6 +125,27 @@ spec:
               value: "true"
             - name: REMOTE_CONSOLE_BIND_ADDRESS
               value: 127.0.0.1:2222
+          # Gamerules live in the world's level.dat and can only be set from the
+          # server console. Re-apply them on every start, once BDS accepts
+          # connections, so this file stays the source of truth. The loop runs
+          # detached so the hook returns at once and never blocks startup.
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/bash
+                  - -c
+                  - |
+                    setsid bash -c '
+                      for i in $(seq 1 120); do
+                        if (exec 3<>/dev/tcp/127.0.0.1/19132) 2>/dev/null; then
+                          sleep 15
+                          send-command gamerule keepinventory true
+                          exit 0
+                        fi
+                        sleep 5
+                      done
+                    ' </dev/null >/dev/null 2>&1 &
           ports:
             - name: signaling
               containerPort: 19132
