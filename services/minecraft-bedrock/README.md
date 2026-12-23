@@ -9,9 +9,10 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 
 | Piece | What it does |
 |---|---|
-| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on**. Gamerules are re-applied on every start by a `postStart` hook; to add one, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
+| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
 | `deployment.yaml` → `install-addons` | Init container. Installs the pinned add-ons (Modern Furniture 14.6, Farmer's Delight 5.0.5) from the authors' own sources, checksum-verified, cached in `/data/addons`, and registers them with the world. See `install-addons.sh`. |
+| `deployment.yaml` → `install-pause-pack` | Init container. Installs our own small behavior pack (`pause-when-empty.js`), which stops day/night and weather while nobody is online. The server itself keeps running, because it has to be up for anyone to join. If you remove the pack, run `gamerule dodaylightcycle true` and `gamerule doweathercycle true` once, or the clock may stay stopped. |
 | `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 3h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 2 days, then daily for 14 days, and never fewer than 4. |
 | `cronjob-nightly-restart.yaml` | 05:00 America/Detroit restart. Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
 | `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is more than 8h old. Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
@@ -51,7 +52,7 @@ Pinned in `install-addons.sh`. To update one, change its URL, sha256 and version
 
 Merging to `main` deploys by itself; Argo CD takes up to about 10 minutes to pick it up. A restart kicks everyone off for a minute or two, so check who's online first (`send-command list`, below). These cause one:
 
-- Any change to the pod template in `deployment.yaml`, or to `install-addons.sh` or `bedrockifier.yml` (their ConfigMap names change with their content).
+- Any change to the pod template in `deployment.yaml`, or to `bedrockifier.yml`, the install scripts or the pause pack (their ConfigMap names change with their content).
 - The nightly restart.
 - An image update in `deployment.yaml`. These are manual today. Renovate is configured (`.github/renovate.json5`) but had never opened a PR or commit here as of 2026-12-23. If it's ever turned on, its config merges minor, patch and digest updates straight to `main`, so it could restart the server at any time.
 

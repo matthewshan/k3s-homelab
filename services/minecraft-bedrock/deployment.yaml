@@ -89,6 +89,26 @@ spec:
               memory: 32Mi
             limits:
               memory: 256Mi
+        # Installs our own pack that stops the world clock while nobody is
+        # online. Must run after install-addons, which writes the pack list.
+        - name: install-pause-pack
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "/scripts/install-pause-pack.sh"]
+          env:
+            - name: LEVEL_NAME
+              value: survival
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
       containers:
         - name: bds
           image: docker.io/itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
@@ -158,6 +178,7 @@ spec:
           # server console. Re-apply them on every start, once BDS accepts
           # connections, so this file stays the source of truth. The loop runs
           # detached so the hook returns at once and never blocks startup.
+          # "time set day" makes every restart begin in the morning.
           lifecycle:
             postStart:
               exec:
@@ -170,6 +191,8 @@ spec:
                         if (exec 3<>/dev/tcp/127.0.0.1/19132) 2>/dev/null; then
                           sleep 15
                           send-command gamerule keepinventory true
+                          send-command gamerule mobgriefing false
+                          send-command time set day
                           exit 0
                         fi
                         sleep 5
