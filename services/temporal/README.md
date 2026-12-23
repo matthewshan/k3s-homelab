@@ -2,7 +2,7 @@
 
 This component installs the Temporal Helm chart through Kustomize:
 
-- `temporal` `1.2.0` from `https://go.temporal.io/helm-charts`
+- `temporal` `1.9.0` from `https://go.temporal.io/helm-charts`
 
 Temporal now depends on the shared PostgreSQL infrastructure component in `infrastructure/storage/postgresql` instead of owning a database release directly.
 

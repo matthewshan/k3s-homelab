@@ -33,7 +33,7 @@ spec:
         - name: provision
           # Matches the running server version. The CLI needs no Kubernetes API access — it only
           # speaks gRPC to the frontend — so this Job has no ServiceAccount, Role or RoleBinding.
-          image: temporalio/admin-tools:1.31.0
+          image: temporalio/admin-tools:1.32.3
           imagePullPolicy: IfNotPresent
           env:
             - name: TEMPORAL_ADDRESS
