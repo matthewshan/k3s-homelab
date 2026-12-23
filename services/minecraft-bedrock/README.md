@@ -52,5 +52,5 @@ kubectl -n $NS exec deploy/minecraft-bedrock -c bedrockifier -- ls -lt /data /da
 1. `kubectl -n minecraft-bedrock scale deploy/minecraft-bedrock --replicas=0`
 2. Start a temporary pod that mounts both `minecraft-bedrock-data` and `minecraft-bedrock-backups`.
 3. Move `worlds/survival` aside. Then either unzip a `.mcworld` into `worlds/survival/`, or `tar -xzf prestart/prestart-<ts>.tar.gz -C /data`.
-4. To roll back a bad BDS upgrade, set `VERSION` to the build in the tarball's `server-version.txt`.
+4. To roll back a bad BDS upgrade, set `VERSION` to the build named in the matching `prestart-<ts>.server-version.txt`.
 5. Delete the temporary pod, then scale back to 1.

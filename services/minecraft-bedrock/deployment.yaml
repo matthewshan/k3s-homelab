@@ -30,25 +30,29 @@ spec:
           args:
             - |
               set -eu
+              # Clear partial files left by an interrupted or failed run.
+              mkdir -p /backups/prestart
+              rm -f /backups/prestart/*.partial /backups/prestart/.*.partial
               world="worlds/${LEVEL_NAME}"
               if [ ! -f "/data/${world}/level.dat" ]; then
                 echo "no world at /data/${world} yet, skipping snapshot"
                 exit 0
               fi
-              mkdir -p /backups/prestart
-              ts=$(date +%Y%m%d-%H%M%S)
-              # Record which BDS build wrote this world, for rollbacks.
-              ls -1 /data | grep '^bedrock_server-' > /tmp/server-version.txt || true
+              out="/backups/prestart/prestart-$(date +%Y%m%d-%H%M%S)"
               set -- "${world}"
               for f in server.properties allowlist.json permissions.json; do
                 [ -e "/data/${f}" ] && set -- "$@" "${f}"
               done
-              tar -czf "/backups/prestart/.prestart-${ts}.tar.gz.partial" \
-                -C /data "$@" -C /tmp server-version.txt
-              mv "/backups/prestart/.prestart-${ts}.tar.gz.partial" "/backups/prestart/prestart-${ts}.tar.gz"
-              echo "wrote /backups/prestart/prestart-${ts}.tar.gz"
-              # Keep the newest 7.
-              ls -1t /backups/prestart/prestart-*.tar.gz | tail -n +8 | xargs -r rm -f
+              # BusyBox tar honours only one -C, so everything comes from /data.
+              tar -czf "${out}.tar.gz.partial" -C /data "$@"
+              # Record which BDS build wrote this world, for rollbacks.
+              ls -1 /data | grep "^bedrock_server-" > "${out}.server-version.txt" || true
+              mv "${out}.tar.gz.partial" "${out}.tar.gz"
+              echo "wrote ${out}.tar.gz"
+              # Keep the newest 7 (and their version files).
+              ls -1t /backups/prestart/prestart-*.tar.gz | tail -n +8 | while read -r old; do
+                rm -f "${old}" "${old%.tar.gz}.server-version.txt"
+              done
           env:
             - name: LEVEL_NAME
               value: survival
