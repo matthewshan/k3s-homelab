@@ -1,0 +1,11 @@
+{
+  "servers": [
+    {
+      "id": "local",
+      "name": "Local test server",
+      "edition": "bedrock",
+      "console": "bedrock:2222",
+      "passwordEnv": "LOCAL_CONSOLE_PASSWORD"
+    }
+  ]
+}

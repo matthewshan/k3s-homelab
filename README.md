@@ -70,3 +70,11 @@ CONFIG_FILE=servers.json APP_PASSWORD=dev COOKIE_INSECURE=true LISTEN_ADDR=127.0
 ```
 
 Releases: push a tag `vX.Y.Z`. CI builds `ghcr.io/matthewshan/minecraft-console:X.Y.Z` for amd64 and arm64.
+
+## Try it locally with Docker
+
+```sh
+docker compose up --build
+```
+
+This starts a throwaway Bedrock server and the console. Open http://localhost:8099 and log in with `test`. The first start downloads the server (about 100 MB), so autocomplete and the console can take a minute. `docker compose down -v` stops everything and deletes the test world.

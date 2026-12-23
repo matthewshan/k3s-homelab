@@ -1,0 +1,43 @@
+# Local test: a throwaway Bedrock server plus this console.
+#   docker compose up --build
+# Then open http://localhost:8099 and log in with password "test".
+# The world lives in the "bedrock-data" volume; `docker compose down -v`
+# deletes it. Phones/PCs on the same Wi-Fi can join with
+# Play -> Servers -> Add Server, this computer's LAN IP, port 19132.
+services:
+  bedrock:
+    image: docker.io/itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
+    environment:
+      EULA: "TRUE"
+      VERSION: LATEST
+      SERVER_NAME: Console test
+      GAMEMODE: creative
+      # SSH remote console on :2222, reachable only inside this compose network.
+      ENABLE_SSH: "true"
+      RCON_PASSWORD: localtest
+    ports:
+      - "19132:19132/udp"
+      - "19132:19132/tcp"
+    stdin_open: true
+    tty: true
+    volumes:
+      - bedrock-data:/data
+
+  console:
+    build: .
+    depends_on:
+      - bedrock
+    environment:
+      CONFIG_FILE: /dev-config/servers.json
+      APP_PASSWORD: test
+      LOCAL_CONSOLE_PASSWORD: localtest
+      # Plain http://localhost, so allow the cookie without HTTPS.
+      COOKIE_INSECURE: "true"
+    ports:
+      # Only this computer can open the page.
+      - "127.0.0.1:8099:8080"
+    volumes:
+      - ./dev:/dev-config:ro
+
+volumes:
+  bedrock-data:
