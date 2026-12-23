@@ -167,6 +167,12 @@ spec:
             # node's memory. Go back to 10 if players get slow server warnings.
             - name: VIEW_DISTANCE
               value: "12"
+            # Chunks around each player that keep running (simulation distance).
+            # At 4, wild animals vanish 44 blocks away; at 6 they can last out to
+            # 128. About twice the work per player of 4, so go back to 4 first if
+            # players get slow server warnings.
+            - name: TICK_DISTANCE
+              value: "6"
             # NetherNet gameplay address, as public:local ports. Every client is
             # told to send gameplay to SERVER_PUBLIC_IP on the public port, so
             # these two must match the playit.gg UDP tunnel
@@ -237,10 +243,12 @@ spec:
           resources:
             # Measured on 1.26.71.1: ~350 MB idle vanilla, ~470 MB with both
             # add-ons. Players and loaded chunks add more.
-            # One full core keeps the game ahead of other work on the node.
+            # 1.5 cores keeps the game ahead of other work on the node. There is
+            # no CPU limit, so it can use more when the node is idle. The node has
+            # 4 cores: if requests don't fit, the pod stays Pending.
             requests:
-              cpu: 1000m
-              memory: 768Mi
+              cpu: 1500m
+              memory: 1536Mi
             limits:
               memory: 2Gi
           volumeMounts:
