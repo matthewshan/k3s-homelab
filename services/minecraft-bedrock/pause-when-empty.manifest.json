@@ -1,0 +1,22 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Pause when empty",
+    "description": "Stops the world clock while nobody is online",
+    "uuid": "5b0c3a86-6f0e-4a1f-9a55-0a5f6d0d7c11",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 0]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "c7a5b0f3-2d0f-4c0a-8f9b-6f1f0a4b9e22",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.4.0" }
+  ]
+}

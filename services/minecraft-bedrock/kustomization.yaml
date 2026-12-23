@@ -24,6 +24,9 @@ configMapGenerator:
   - name: minecraft-bedrock-scripts
     files:
       - install-addons.sh
+      - install-pause-pack.sh
+      - pause-when-empty.js
+      - pause-when-empty.manifest.json
   - name: minecraft-broadcaster-config
     files:
       - config.yml=broadcaster-config.yml
