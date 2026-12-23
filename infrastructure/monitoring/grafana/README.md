@@ -48,7 +48,7 @@ Current rules:
 
 Known noise not yet filtered:
 
-- **`temporal-secret-ready-gate` Job binding events** flood the cluster-events pipeline. The k8s-monitoring 3.8.1 chart does not expose an `extraLogProcessingStages` hook for `clusterEvents`, so this cannot be filtered in repo without dropping the entire `temporal` namespace from events. Better fix is upstream: stop running the ready-gate hook on every Argo sync.
+- **`temporal-secret-ready-gate` Job binding events** flood the cluster-events pipeline. As of k8s-monitoring 3.8.13 `clusterEvents.extraLogProcessingStages` exists, so a drop rule is now possible (not added yet). The better fix is still at the source: stop running the ready-gate hook on every Argo sync.
 
 ## Validating log pipeline changes
 

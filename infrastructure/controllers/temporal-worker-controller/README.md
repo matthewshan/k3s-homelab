@@ -3,7 +3,7 @@
 The [Temporal Worker Controller](https://github.com/temporalio/temporal-worker-controller) runs
 Temporal workers as versioned `WorkerDeployment`s: it keeps several worker versions alive at once,
 routes new workflows to the target version on a schedule, and retires an old version only after the
-workflows pinned to it drain. Chart `0.31.0` / app `1.12.0`. Stay on app 1.11 or later: earlier
+workflows pinned to it drain. Chart `0.35.0` / app `1.16.0`. Stay on app 1.11 or later: earlier
 releases never scale a draining version back up from 0 replicas, so it can never drain
 ([temporal-worker-controller#587](https://github.com/temporalio/temporal-worker-controller/pull/587)).
 
@@ -85,7 +85,7 @@ chart's `livenessProbe.timeoutSeconds: 1`, and cannot renew its leader-election 
 client's 5s deadline. Either one kills the pod. Exit code 1 rather than 137 is the tell that this
 was never memory.
 
-Two tempting fixes are **still not exposed as chart values** (checked through 0.31.0): there is no
+Two tempting fixes are **still not exposed as chart values** (checked through 0.35.0): there is no
 manager-level `extraArgs` (so `--leader-elect` cannot be dropped for the single replica, which does
 not need it) and no probe overrides (so `timeoutSeconds` cannot be loosened). The `extraArgs` key in
 `values.yaml` belongs to the `kubeRBACProxy` sidecar, not the manager — do not be fooled by it.
@@ -133,4 +133,5 @@ One Application applies both, CRDs first by kind ordering. Before bumping, check
 `internal/k8s/deployments.go` `ComputeBuildID` for changes: if a release changes how Build IDs are
 derived, the upgrade itself starts a new version rollout on every `WorkerDeployment`. 0.29.1 →
 0.31.0 did not. 1.12.0 reads the template through the new `spec.deployment` field but falls back to
-`spec.template`, which hashes the same.
+`spec.template`, which hashes the same. 0.31.0 → 0.35.0 did not either (`ComputeBuildID` is
+unchanged between app 1.12.0 and 1.16.0).

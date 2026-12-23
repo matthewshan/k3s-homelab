@@ -10,7 +10,7 @@ resources:
 helmCharts:
   - name: temporal-worker-controller-crds
     repo: oci://docker.io/temporalio
-    version: 0.31.0
+    version: 0.35.0
     # Release names match the Argo CD Applications that used to install these charts, so the
     # rendered object names are unchanged and this directory adopts the live resources in place.
     releaseName: temporal-worker-controller-crds
@@ -21,7 +21,7 @@ helmCharts:
     valuesFile: empty-values.yaml
   - name: temporal-worker-controller
     repo: oci://docker.io/temporalio
-    version: 0.31.0
+    version: 0.35.0
     releaseName: temporal-worker-controller-manager
     namespace: temporal-worker-controller
     valuesFile: values.yaml

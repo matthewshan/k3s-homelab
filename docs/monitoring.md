@@ -15,7 +15,7 @@ Validate the rendered Alloy config before syncing changes to Grafana log filters
 ```powershell
 ./scripts/sync-grafana-alloy-log-filters.ps1
 
-$rendered = helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 3.8.1 -f ./infrastructure/monitoring/grafana/values.yaml
+$rendered = helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 3.8.13 -f ./infrastructure/monitoring/grafana/values.yaml
 $configDoc = ($rendered -join "`n") -split "(?m)^---\s*$" | Where-Object {
 	$_ -match '(?m)^kind:\s+ConfigMap\s*$' -and $_ -match '(?m)^\s+name:\s+grafana-k8s-monitoring-alloy-logs\s*$' -and $_ -match '(?m)^\s+config\.alloy:\s+\|\s*$'
 } | Select-Object -First 1

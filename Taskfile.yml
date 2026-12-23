@@ -4,7 +4,7 @@ vars:
   HELM_IMAGE: alpine/helm:3.16.3
   YQ_IMAGE: mikefarah/yq:4.44.3
   ALLOY_IMAGE: grafana/alloy:v1.7.5
-  K8S_MONITORING_VERSION: 3.8.1
+  K8S_MONITORING_VERSION: 3.8.13
   GRAFANA_VALUES: infrastructure/monitoring/grafana/values.yaml
   HELM_CACHE: '{{.TASKFILE_DIR}}/.cache/helm'
 

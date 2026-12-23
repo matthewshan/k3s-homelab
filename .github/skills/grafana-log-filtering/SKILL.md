@@ -92,7 +92,7 @@ Relevant repo files:
 Render the chart and confirm the filter appears in the generated Alloy config.
 
 Suggested validation:
-- `helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 3.8.1 -f infrastructure/monitoring/grafana/values.yaml`
+- `helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 3.8.13 -f infrastructure/monitoring/grafana/values.yaml`
 - search the rendered output for the `stage.match` selector or `drop_counter_reason`
 
 6. Conclude with the operational impact.
