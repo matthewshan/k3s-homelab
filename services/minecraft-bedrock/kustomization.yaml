@@ -8,6 +8,7 @@ resources:
   - pvc-data.yaml
   - pvc-backups.yaml
   - external-secret-allowlist.yaml
+  - external-secret-ops.yaml
   - external-secret-alerts.yaml
   - deployment.yaml
   - service.yaml

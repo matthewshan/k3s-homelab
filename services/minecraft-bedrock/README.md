@@ -9,7 +9,7 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 
 | Piece | What it does |
 |---|---|
-| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
+| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off, coordinates shown**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
 | `deployment.yaml` → `install-addons` | Init container. Installs the pinned add-ons (Modern Furniture 14.6, Farmer's Delight 5.0.5) from the authors' own sources, checksum-verified, cached in `/data/addons`, and registers them with the world. See `install-addons.sh`. |
 | `deployment.yaml` → `install-pause-pack` | Init container. Installs our own small behavior pack (`pause-when-empty.js`), which stops day/night and weather while nobody is online. The server itself keeps running, because it has to be up for anyone to join. If you remove the pack, run `gamerule dodaylightcycle true` and `gamerule doweathercycle true` once, or the clock may stay stopped. |
@@ -19,6 +19,7 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 | `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. |
 | `playit.yaml` | playit.gg agent. Public UDP address `147.185.221.221:36925` (`edu-pencil.tun.ply.gg`), forwarded to `192.168.1.196:19132`. BDS tells every client to use it for gameplay. If the tunnel is recreated, update `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` in `deployment.yaml`. |
 | `external-secret-allowlist.yaml` | Allow-list gamertags from Infisical (`minecraft-allowlist-users`), kept out of this public repo. |
+| `external-secret-ops.yaml` | Operators' XUIDs from Infisical (`minecraft-ops`). |
 | `networkpolicy.yaml` | Cilium egress rules. BDS, playit and the broadcaster may reach DNS and the public internet; playit and the broadcaster may also reach BDS, and BDS may send UDP to home-network players. Other in-cluster Services and the LAN are denied. Ingress is not restricted. The namespace also enforces the Pod Security `baseline` level. |
 | `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. playit forwards to it, and home or Twingate clients use it for the TCP join request. |
 
@@ -71,6 +72,20 @@ To restart by hand: `kubectl -n minecraft-bedrock rollout restart deploy/minecra
 
 3. Restart the server after the sync. It reads the list only at startup.
 4. They add the broadcaster's Xbox account as a friend, in the game or at `https://www.xbox.com/play/user/<broadcaster gamertag>`. It accepts by itself. Their first join downloads the add-ons and can take a few minutes.
+
+### Change players without a restart
+
+```sh
+mc() { kubectl -n minecraft-bedrock exec deploy/minecraft-bedrock -c bds -- send-command "$*"; }
+mc 'allowlist add "Name"'      # or: allowlist remove "Name"
+mc 'op "Name"'                 # or: deop "Name"
+mc changesetting allow-cheats true   # until the next restart; ALLOW_CHEATS in deployment.yaml makes it stick
+```
+
+**These last only until the next restart.** Every start rebuilds both lists from Infisical, so change the keys there too:
+
+- Allow-list: `minecraft-allowlist-users`, gamertags.
+- Operators: `minecraft-ops`, Xbox user IDs (XUIDs) separated by commas, no spaces. The server log shows a player's XUID when they join (`Player connected: Name, xuid: …`).
 
 ### After a Minecraft update
 
