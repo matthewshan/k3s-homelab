@@ -179,7 +179,6 @@ The install is complete when:
 ## Repo Examples
 
 - `infrastructure/monitoring/grafana` shows a chart installed through `helmCharts` with a local `values.yaml`
-- `services/headlamp` shows a chart-backed service with separate repo-managed RBAC and access resources
 
 ## Response Pattern
 
