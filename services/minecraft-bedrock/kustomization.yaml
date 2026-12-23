@@ -15,6 +15,7 @@ resources:
   - playit.yaml
   - cronjob-backup-watch.yaml
   - cronjob-nightly-restart.yaml
+  - networkpolicy.yaml
 
 configMapGenerator:
   - name: minecraft-bedrock-bedrockifier
