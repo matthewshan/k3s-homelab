@@ -17,13 +17,15 @@ now=$(date +%s)
 failed=0
 
 kget() {
-  curl -fsS -m 20 --cacert "$SA/ca.crt" -H "Authorization: Bearer $(cat "$SA/token")" "$API$1"
+  # Own user agent: the API server pretty-prints JSON for curl, and the parsing
+  # below expects compact JSON.
+  curl -fsS -m 20 -A minecraft-health-watch --cacert "$SA/ca.crt" -H "Authorization: Bearer $(cat "$SA/token")" "$API$1"
 }
 
 # Sets (or, with an empty value, removes) annotation minecraft-alerts/$1.
 save() {
   if [ -n "$2" ]; then v="\"$2\""; else v=null; fi
-  curl -fsS -m 20 -o /dev/null --cacert "$SA/ca.crt" -H "Authorization: Bearer $(cat "$SA/token")" \
+  curl -fsS -m 20 -o /dev/null -A minecraft-health-watch --cacert "$SA/ca.crt" -H "Authorization: Bearer $(cat "$SA/token")" \
     -X PATCH -H 'Content-Type: application/merge-patch+json' \
     -d "{\"metadata\":{\"annotations\":{\"minecraft-alerts/$1\":$v}}}" "$SELF" \
     || { echo "saving state $1 failed"; failed=1; }
@@ -74,6 +76,7 @@ if deploy=$(kget /apis/apps/v1/namespaces/$NS/deployments/minecraft-bedrock); th
     echo "server still down, already alerted"
   elif ! t=$(epoch "$since") || [ -z "$t" ]; then
     echo "server not ready, no usable Available condition (${since:-none})"
+    failed=1
   else
     mins=$(( (now - t) / 60 ))
     echo "server not ready for ${mins} min"
