@@ -84,9 +84,9 @@ is nothing to rotate on a schedule.
 
 | Component | Pinned in | Notes |
 |---|---|---|
-| Paseo `0.15.4` (index digest) | `deployment.yaml` (twice) | Must stay `>= 0.5.0` (GHSA-2xhx-c69r-qj4j, relay E2EE bypass). Also the `install-capture-tools` image: bump both together. |
+| Paseo `0.22.3` (index digest) | `deployment.yaml` (twice) | Must stay `>= 0.5.0` (GHSA-2xhx-c69r-qj4j, relay E2EE bypass). Also the `install-capture-tools` image: bump both together. |
 | alpine `3.22` (index digest) | `install-tools` image | Only downloads and verifies; supported until 2027-05. |
-| Claude Code `2.1.322` + sha256 | `install-tools` env | Native `claude-code-linux-x64` tarball straight from the npm registry; no npm, no install scripts. |
+| Claude Code `2.1.354` + sha256 | `install-tools` env | Native `claude-code-linux-x64` tarball straight from the npm registry; no npm, no install scripts. |
 | kubectl `v1.35.10` + sha256 | `install-tools` env | Stay within one minor of the k3s server. |
 | gh `2.103.3` + sha256 | `install-tools` env | Behind a `gh` wrapper that reads the current App token. |
 | Postgres 15, ffmpeg, Chromium libs | `install-capture-tools` env | Debian bookworm packages, signature-checked, not version-pinned. See below. |
