@@ -135,15 +135,16 @@ spec:
             # node's memory.
             - name: VIEW_DISTANCE
               value: "10"
-            # NetherNet gameplay port.
+            # NetherNet gameplay address, as public:local ports. Every client is
+            # told to send gameplay to SERVER_PUBLIC_IP on the public port, so
+            # these two must match the playit.gg UDP tunnel
+            # (edu-pencil.tun.ply.gg:36925 -> 192.168.1.196:19132).
+            # Home and Twingate players also go through playit. To go back to
+            # home/Twingate only: "19132" and 192.168.1.196.
             - name: SERVER_UDP_PORTS
-              value: "19132"
-            # The address BDS advertises for WebRTC gameplay. Left empty, it
-            # advertises the pod IP, which neither LAN nor Twingate clients
-            # can reach. The LoadBalancer IP works for both. Change it to the
-            # WAN IP once a router port forward exists.
+              value: "36925:19132"
             - name: SERVER_PUBLIC_IP
-              value: 192.168.1.196
+              value: 147.185.221.221
             # LAN discovery (UDP 7551) can't cross the LoadBalancer.
             - name: ENABLE_LAN_VISIBILITY
               value: "false"

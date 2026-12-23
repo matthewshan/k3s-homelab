@@ -3,7 +3,7 @@
 A Bedrock Dedicated Server (BDS) via [`itzg/minecraft-bedrock-server`](https://github.com/itzg/docker-minecraft-bedrock-server), with live backups by [Bedrockifier](https://github.com/Kaiede/Bedrockifier).
 The design, decisions and test results are in [`docs/plans/minecraft-bedrock-server-plan.md`](../../docs/plans/minecraft-bedrock-server-plan.md).
 
-Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcast) are in place. Remote access for friends uses playit.gg (in progress). Offsite backups and the full runbook come later.
+Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcast) are in place. Players connect to gameplay through a playit.gg tunnel, so no router port forward is needed. Offsite backups and the full runbook come later.
 
 ## What runs here
 
@@ -16,9 +16,9 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 | `cronjob-nightly-restart.yaml` | 05:00 America/Detroit restart. Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
 | `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is more than 8h old. Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
 | `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. |
-| `playit.yaml` | playit.gg agent. Public UDP address for remote players without a router port forward. |
+| `playit.yaml` | playit.gg agent. Public UDP address `147.185.221.221:36925` (`edu-pencil.tun.ply.gg`), forwarded to `192.168.1.196:19132`. BDS tells every client to use it for gameplay. If the tunnel is recreated, update `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` in `deployment.yaml`. |
 | `external-secret-allowlist.yaml` | Allow-list gamertags from Infisical (`minecraft-allowlist-users`), kept out of this public repo. |
-| `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. BDS advertises this IP (`SERVER_PUBLIC_IP`) for WebRTC gameplay. |
+| `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. playit forwards to it, and home or Twingate clients use it for the TCP join request. |
 
 ## Joining
 
