@@ -78,6 +78,7 @@ To restart by hand: `kubectl -n minecraft-bedrock rollout restart deploy/minecra
 mc() { kubectl -n minecraft-bedrock exec deploy/minecraft-bedrock -c bds -- send-command "$*"; }
 mc 'allowlist add "Name"'      # or: allowlist remove "Name"
 mc 'op "Name"'                 # or: deop "Name"
+mc changesetting allow-cheats true   # until the next restart; ALLOW_CHEATS in deployment.yaml makes it stick
 ```
 
 Operators are saved in `permissions.json` and survive restarts. **Allow-list changes made this way don't**: every start rebuilds the list from Infisical, so change `minecraft-allowlist-users` too.

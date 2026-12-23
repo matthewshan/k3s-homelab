@@ -133,6 +133,10 @@ spec:
               value: survival
             - name: DIFFICULTY
               value: easy
+            # Lets operators use commands like /give and /tp. Turns off
+            # achievements. Turning them back on later means editing level.dat.
+            - name: ALLOW_CHEATS
+              value: "true"
             - name: MAX_PLAYERS
               value: "10"
             # Only listed gamertags can join. The list lives in Infisical
