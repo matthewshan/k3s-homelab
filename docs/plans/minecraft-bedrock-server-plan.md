@@ -58,7 +58,7 @@ Bedrock now uses year-based versions. The newest version listed on CurseForge is
 - **GitOps:** Argo CD ApplicationSet `services/services-appset.yaml` picks up every directory matching `services/*`. A new `services/minecraft-bedrock/` folder becomes an app with **namespace `minecraft-bedrock`**, auto-sync and prune turned on, and the `kustomize-build-with-helm` plugin. Raw manifests, as in `services/n8n/`, or `helmCharts:` in kustomization both work.
 - **LoadBalancer:** a Cilium LB-IPAM pool provides 192.168.1.193 to 192.168.1.198 (`infrastructure/networking/cilium/ip-pool.yaml`). Pin a stable IP for the router port forward. The annotation should be `lbipam.cilium.io/ips`; check it against the installed Cilium version.
 - **Storage:** Longhorn with `persistence.defaultClassReplicaCount: 1` (`infrastructure/storage/longhorn/values.yaml`). **There is only one replica and no Longhorn backup target is configured.** Today a single disk or node failure means the data is lost. The backup work below has to fix that.
-- **Secrets:** External Secrets with the `ClusterSecretStore` named `infisical`. See `services/n8n/external-secret.yaml` for the pattern. Put backup credentials in Infisical, never in git.
+- **Secrets:** External Secrets with the `ClusterSecretStore` named `infisical`. See `services/paseo/external-secret.yaml` for the pattern. Put backup credentials in Infisical, never in git.
 - **Cloudflare Tunnel and Twingate can't carry public Bedrock traffic.** Bedrock uses UDP, Cloudflare Tunnel doesn't proxy public UDP, and Twingate would require every player to install a client.
 - Repo rules (from memory): agents may push branches to k3s-homelab, but **never push to main and never merge**. Open a PR and stop there.
 

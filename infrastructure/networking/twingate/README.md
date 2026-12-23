@@ -53,7 +53,6 @@ The browser resource targets `*.mattshan.dev`, which covers the existing interna
 
 - `argocd.mattshan.dev`
 - `headlamp.mattshan.dev`
-- `n8n.mattshan.dev`
 - `it-tools.mattshan.dev`
 - `longhorn.mattshan.dev`
 

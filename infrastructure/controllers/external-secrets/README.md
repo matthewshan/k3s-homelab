@@ -36,7 +36,6 @@ Current flat Infisical keys expected by the repo:
 - `grafana-cloud-metrics-username`
 - `grafana-cloud-otlp-username`
 - `grafana-cloud-password`
-- `n8n-encryption-key`
 - `twingate-api-key`
 - `twingate-remote-network-id`
 
