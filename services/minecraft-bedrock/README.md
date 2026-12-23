@@ -59,11 +59,10 @@ kubectl -n $NS exec deploy/minecraft-bedrock -c bedrockifier -- ls -lt /data /da
 1. Create a webhook in Discord: channel → Edit Channel → Integrations → Webhooks.
 2. Store the URL in Infisical as `minecraft-discord-webhook-url`.
 3. `external-secret-alerts.yaml` turns it into Secret `minecraft-bedrock-alerts` (key `discord-webhook-url`).
-4. Send a test alert:
+4. Send a test message: in the Argo CD UI open CronJob `minecraft-alert-test`, then ⋮ → **Create Job**. Or:
 
    ```sh
-   kubectl -n minecraft-bedrock create job --from=cronjob/minecraft-backup-watch alert-test \
-     --dry-run=client -o yaml | sed 's/value: "0"/value: "1"/' | kubectl apply -f -
+   kubectl -n minecraft-bedrock create job --from=cronjob/minecraft-alert-test alert-test
    ```
 
 ## Restoring (short version; the full runbook comes in PR C)

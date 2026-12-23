@@ -1,12 +1,10 @@
 # Alerts when the newest Bedrockifier backup is too old or missing. That also
 # catches BDS crashlooping, Bedrockifier dying and a full backups volume.
+# The script is backup-watch.sh.
 #
-# The Discord webhook comes from Secret minecraft-bedrock-alerts, which is
-# optional: until it exists, alerts are only logged and the Job fails.
-#
-# Test the webhook by running one Job with FORCE_ALERT=1:
-#   kubectl -n minecraft-bedrock create job --from=cronjob/minecraft-backup-watch alert-test \
-#     --dry-run=client -o yaml | sed 's/value: "0"/value: "1"/' | kubectl apply -f -
+# The Discord webhook comes from Secret minecraft-bedrock-alerts
+# (external-secret-alerts.yaml). It's optional: without it, alerts are only
+# logged and the Job fails.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -28,42 +26,7 @@ spec:
           containers:
             - name: watch
               image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
-              command: ["/bin/sh", "-c"]
-              args:
-                - |
-                  set -u
-                  # Bedrockifier backs up every 3h, so 8h means at least two missed runs.
-                  newest=$(find /backups -maxdepth 3 -type f -name '*.mcworld' \
-                    -exec stat -c '%Y %n' {} + 2>/dev/null | sort -n | tail -n 1)
-                  now=$(date +%s)
-                  msg=""
-                  if [ -z "$newest" ]; then
-                    msg="no .mcworld backups found"
-                  else
-                    name=$(basename "${newest#* }")
-                    age_h=$(( (now - ${newest%% *}) / 3600 ))
-                    if [ "$age_h" -ge "$MAX_AGE_HOURS" ]; then
-                      msg="newest backup ${name} is ${age_h}h old (limit ${MAX_AGE_HOURS}h)"
-                    fi
-                  fi
-                  if [ "$FORCE_ALERT" = "1" ]; then
-                    msg="test alert. Current state: ${msg:-newest backup ${name} is ${age_h}h old, all good}"
-                  fi
-                  if [ -z "$msg" ]; then
-                    echo "backup ok: ${name} is ${age_h}h old"
-                    exit 0
-                  fi
-                  echo "ALERT: ${msg}"
-                  if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
-                    echo "no Discord webhook configured (Secret minecraft-bedrock-alerts), alert only logged"
-                    exit 1
-                  fi
-                  curl -fsS -m 20 -H 'Content-Type: application/json' \
-                    -d "{\"content\":\"Minecraft server backups: ${msg}\"}" "$DISCORD_WEBHOOK_URL" \
-                    || { echo "posting to Discord failed"; exit 1; }
-                  echo "posted to Discord"
-                  [ "$FORCE_ALERT" = "1" ] && exit 0
-                  exit 1
+              command: ["/bin/sh", "/scripts/backup-watch.sh"]
               env:
                 - name: MAX_AGE_HOURS
                   value: "8"
@@ -79,6 +42,9 @@ spec:
                 - name: backups
                   mountPath: /backups
                   readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
               resources:
                 requests:
                   cpu: 10m
@@ -92,3 +58,67 @@ spec:
               persistentVolumeClaim:
                 claimName: minecraft-bedrock-backups
                 readOnly: true
+            - name: scripts
+              configMap:
+                name: minecraft-backup-watch-script
+---
+# Test button: never runs on its own (suspended). To send a test message to
+# Discord, open this CronJob in the Argo CD UI, then ⋮ → Create Job. Or:
+#   kubectl -n minecraft-bedrock create job --from=cronjob/minecraft-alert-test alert-test
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-alert-test
+  namespace: minecraft-bedrock
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  timeZone: America/Detroit
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: watch
+              image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+              command: ["/bin/sh", "/scripts/backup-watch.sh"]
+              env:
+                - name: MAX_AGE_HOURS
+                  value: "8"
+                - name: FORCE_ALERT
+                  value: "1"
+                - name: DISCORD_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: minecraft-bedrock-alerts
+                      key: discord-webhook-url
+                      optional: true
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+          volumes:
+            # RWO, but this is a single-node cluster, so it can mount alongside
+            # the server pod.
+            - name: backups
+              persistentVolumeClaim:
+                claimName: minecraft-bedrock-backups
+                readOnly: true
+            - name: scripts
+              configMap:
+                name: minecraft-backup-watch-script
