@@ -1,0 +1,135 @@
+# Egress limits for the Minecraft pods. The server takes traffic from the
+# internet (playit tunnel, broadcaster friends), so each pod may only reach
+# what it needs: DNS, the public internet and, where needed, the BDS pod. In-
+# cluster Services and the LAN are denied (same model as services/paseo).
+#
+# Egress only: ingress is not restricted, so players, playit, the broadcaster,
+# Twingate and kubelet probes reach BDS as before, and replies to inbound
+# connections are always allowed. Pods without these labels (the backup-watch
+# and nightly-restart CronJobs) are not selected.
+#
+# With kube-proxy replacement the policy sees the translated backend, so
+# traffic to the minecraft-bedrock Service or its LoadBalancer IP matches the
+# BDS pod's labels.
+#
+# If a pod here needs another endpoint, add one narrow rule (one destination,
+# one port), not a broad allow. Drops show up with:
+#   kubectl -n kube-system exec ds/cilium -- cilium-dbg monitor --type drop
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: minecraft-bedrock
+  namespace: minecraft-bedrock
+spec:
+  # BDS plus Bedrockifier and both init containers (the add-on downloads and
+  # BDS updates come from the public internet).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-bedrock
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Public internet only (Xbox Live auth, Mojang downloads, add-ons).
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+    # WebRTC (NetherNet) connectivity checks to players on the home network.
+    # UDP only: no TCP to LAN hosts.
+    - toCIDR:
+        - 192.168.1.0/24
+      toPorts:
+        - ports:
+            - port: "0"
+              protocol: UDP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: minecraft-playit
+  namespace: minecraft-bedrock
+spec:
+  # The tunnel's target is set in the playit dashboard, not here. This keeps
+  # the agent from forwarding to anything but BDS, whatever the dashboard says.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-playit
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Gameplay to BDS (the tunnel's local address is the LoadBalancer IP,
+    # translated to the BDS pod).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: minecraft-bedrock
+      toPorts:
+        - ports:
+            - port: "19132"
+              protocol: UDP
+    - toCIDR:
+        - 192.168.1.196/32
+      toPorts:
+        - ports:
+            - port: "19132"
+              protocol: UDP
+    # playit's control plane and tunnel servers.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: minecraft-broadcaster
+  namespace: minecraft-bedrock
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-broadcaster
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # NetherNet signaling (TCP) and the status query (UDP) to BDS.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: minecraft-bedrock
+      toPorts:
+        - ports:
+            - port: "19132"
+              protocol: ANY
+    # Xbox Live.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
