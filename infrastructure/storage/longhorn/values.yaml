@@ -3,3 +3,13 @@ preUpgradeChecker:
 
 persistence:
   defaultClassReplicaCount: 1
+
+defaultSettings:
+  # Single 62 GB node disk. The default disk keeps 30% in reserve, so at the
+  # default 100% only ~43 GB can be allocated, and existing volumes already
+  # claim 40 GB. Longhorn volumes are thin: they use only what's written
+  # (actual usage is a fraction of the claimed size), so allow 2x.
+  storageOverProvisioningPercentage: 200
+  # Default 25%: the disk sat at 76% used, which blocked every new replica.
+  # 15% still stops scheduling well before kubelet's 10% eviction threshold.
+  storageMinimalAvailablePercentage: 15

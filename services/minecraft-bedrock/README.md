@@ -14,12 +14,14 @@ Status: **PR A (server + backups, LAN only).** Add-ons and console joining (MCXb
 | `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 3h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 2 days, then daily for 14 days, and never fewer than 4. |
 | `cronjob-nightly-restart.yaml` | 05:00 America/Detroit restart. Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
 | `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is more than 8h old. Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
-| `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132 |
+| `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. BDS advertises this IP (`SERVER_PUBLIC_IP`) for WebRTC gameplay. |
 
 ## Joining (LAN)
 
 Phone or PC: **Play → Servers → Add Server**, address `192.168.1.196`, port `19132`.
 Consoles can't add servers by IP. They join through MCXboxBroadcast (PR B).
+
+**Away from home:** with the Twingate client connected (resource `minecraft-bedrock`), a phone or PC can join `192.168.1.196:19132` the same way. Consoles can't run Twingate.
 
 The allow-list is **off** while the server is reachable only from the LAN. Turn it on (`ALLOW_LIST=true`, `ALLOW_LIST_USERS=gamertag:xuid,...`) before anything exposes the server outside the house.
 
