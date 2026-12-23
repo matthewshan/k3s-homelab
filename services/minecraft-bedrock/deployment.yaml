@@ -151,6 +151,14 @@ spec:
                   name: minecraft-bedrock-allowlist
                   key: users
                   optional: true
+            # Operators, as XUIDs from Infisical (minecraft-ops). When set, every
+            # start rebuilds permissions.json from this list.
+            - name: OPS
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-bedrock-ops
+                  key: ops
+                  optional: true
             - name: ONLINE_MODE
               value: "true"
             - name: TEXTUREPACK_REQUIRED

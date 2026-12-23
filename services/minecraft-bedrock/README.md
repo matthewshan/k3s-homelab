@@ -19,6 +19,7 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 | `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. |
 | `playit.yaml` | playit.gg agent. Public UDP address `147.185.221.221:36925` (`edu-pencil.tun.ply.gg`), forwarded to `192.168.1.196:19132`. BDS tells every client to use it for gameplay. If the tunnel is recreated, update `SERVER_PUBLIC_IP` and `SERVER_UDP_PORTS` in `deployment.yaml`. |
 | `external-secret-allowlist.yaml` | Allow-list gamertags from Infisical (`minecraft-allowlist-users`), kept out of this public repo. |
+| `external-secret-ops.yaml` | Operators' XUIDs from Infisical (`minecraft-ops`). |
 | `networkpolicy.yaml` | Cilium egress rules. BDS, playit and the broadcaster may reach DNS and the public internet; playit and the broadcaster may also reach BDS, and BDS may send UDP to home-network players. Other in-cluster Services and the LAN are denied. Ingress is not restricted. The namespace also enforces the Pod Security `baseline` level. |
 | `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. playit forwards to it, and home or Twingate clients use it for the TCP join request. |
 
@@ -81,7 +82,10 @@ mc 'op "Name"'                 # or: deop "Name"
 mc changesetting allow-cheats true   # until the next restart; ALLOW_CHEATS in deployment.yaml makes it stick
 ```
 
-Operators are saved in `permissions.json` and survive restarts. **Allow-list changes made this way don't**: every start rebuilds the list from Infisical, so change `minecraft-allowlist-users` too.
+**These last only until the next restart.** Every start rebuilds both lists from Infisical, so change the keys there too:
+
+- Allow-list: `minecraft-allowlist-users`, gamertags.
+- Operators: `minecraft-ops`, Xbox user IDs (XUIDs) separated by commas, no spaces. The server log shows a player's XUID when they join (`Player connected: Name, xuid: …`).
 
 ### After a Minecraft update
 
