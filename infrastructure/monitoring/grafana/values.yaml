@@ -85,18 +85,6 @@ podLogs:
     - twingate
   extraLogProcessingStages: |
     stage.match {
-      selector = "{namespace=\"temporal\"} |= \"/healthz\" |= \"kube-probe\""
-      action = "drop"
-      drop_counter_reason = "temporal_healthz_probe_noise"
-    }
-
-    stage.match {
-      selector = "{namespace=\"temporal\"} |~ \"(Started|Stopped) physicalTaskQueueManager\""
-      action = "drop"
-      drop_counter_reason = "temporal_matching_taskqueue_churn"
-    }
-
-    stage.match {
       selector = "{namespace=\"kube-system\", container=\"cilium-agent\"} |~ \"level=info\" |~ \"(regenerating all endpoints|Auto-detected local ports|Releasing key|Removed endpoint|Delete endpoint by containerID)\""
       action = "drop"
       drop_counter_reason = "cilium_agent_endpoint_churn"

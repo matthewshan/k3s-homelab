@@ -13,7 +13,7 @@ Lives under `services/` (not `applications/`) because it needs a
 
 | Can | Cannot |
 |---|---|
-| Public internet (Anthropic, GitHub, npm, PyPI) | Any in-cluster Service (pc-broker, Temporal, Langfuse, …) |
+| Public internet (Anthropic, GitHub, npm, PyPI) | Any in-cluster Service (pc-broker, …) |
 | kube-apiserver with ClusterRole `view` (get/list/watch, logs) | Secrets, `exec`, `port-forward`, `proxy`, any write |
 | `/home/paseo` and `/workspace` on the PVC | The LAN (Postgres VM, the PC, AdGuard, gateway-internal) |
 
