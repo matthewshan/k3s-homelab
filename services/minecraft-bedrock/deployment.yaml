@@ -151,10 +151,10 @@ spec:
               value: "true"
             - name: TEXTUREPACK_REQUIRED
               value: "true"
-            # BDS defaults to 32 chunks. 10 is easier on Switch 1 and on the
-            # node's memory.
+            # BDS defaults to 32 chunks. 12 is a compromise for Switch 1 and the
+            # node's memory. Go back to 10 if players get slow server warnings.
             - name: VIEW_DISTANCE
-              value: "10"
+              value: "12"
             # NetherNet gameplay address, as public:local ports. Every client is
             # told to send gameplay to SERVER_PUBLIC_IP on the public port, so
             # these two must match the playit.gg UDP tunnel
@@ -192,6 +192,7 @@ spec:
                           sleep 15
                           send-command gamerule keepinventory true
                           send-command gamerule mobgriefing false
+                          send-command gamerule showcoordinates true
                           send-command time set day
                           exit 0
                         fi
@@ -224,8 +225,9 @@ spec:
           resources:
             # Measured on 1.26.71.1: ~350 MB idle vanilla, ~470 MB with both
             # add-ons. Players and loaded chunks add more.
+            # One full core keeps the game ahead of other work on the node.
             requests:
-              cpu: 500m
+              cpu: 1000m
               memory: 768Mi
             limits:
               memory: 2Gi

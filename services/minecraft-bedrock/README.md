@@ -9,7 +9,7 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 
 | Piece | What it does |
 |---|---|
-| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
+| `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on, mobGriefing off, coordinates shown**. A `postStart` hook re-applies the gamerules on every start and sets the time to morning; to add a gamerule, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
 | `deployment.yaml` → `install-addons` | Init container. Installs the pinned add-ons (Modern Furniture 14.6, Farmer's Delight 5.0.5) from the authors' own sources, checksum-verified, cached in `/data/addons`, and registers them with the world. See `install-addons.sh`. |
 | `deployment.yaml` → `install-pause-pack` | Init container. Installs our own small behavior pack (`pause-when-empty.js`), which stops day/night and weather while nobody is online. The server itself keeps running, because it has to be up for anyone to join. If you remove the pack, run `gamerule dodaylightcycle true` and `gamerule doweathercycle true` once, or the clock may stay stopped. |
@@ -71,6 +71,16 @@ To restart by hand: `kubectl -n minecraft-bedrock rollout restart deploy/minecra
 
 3. Restart the server after the sync. It reads the list only at startup.
 4. They add the broadcaster's Xbox account as a friend, in the game or at `https://www.xbox.com/play/user/<broadcaster gamertag>`. It accepts by itself. Their first join downloads the add-ons and can take a few minutes.
+
+### Change players without a restart
+
+```sh
+mc() { kubectl -n minecraft-bedrock exec deploy/minecraft-bedrock -c bds -- send-command "$*"; }
+mc 'allowlist add "Name"'      # or: allowlist remove "Name"
+mc 'op "Name"'                 # or: deop "Name"
+```
+
+Operators are saved in `permissions.json` and survive restarts. **Allow-list changes made this way don't**: every start rebuilds the list from Infisical, so change `minecraft-allowlist-users` too.
 
 ### After a Minecraft update
 
