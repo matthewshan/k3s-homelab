@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1b1f24">
+<title>Minecraft console</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="login" class="screen" hidden>
+  <form id="login-form" class="card">
+    <h1>Minecraft console</h1>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Log in</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" class="screen" hidden>
+  <header>
+    <select id="server" aria-label="Server"></select>
+    <span id="status" class="status" title="Console connection"></span>
+    <span id="players" class="players"></span>
+    <nav>
+      <button id="tab-commands" class="tab active" type="button">Commands</button>
+      <button id="tab-log" class="tab" type="button">Log</button>
+    </nav>
+    <button id="logout" class="link" type="button">Log out</button>
+  </header>
+
+  <main>
+    <section id="results" aria-live="polite"></section>
+    <section id="log" hidden><pre id="log-lines"></pre></section>
+  </main>
+
+  <footer>
+    <div id="hint" class="hint"></div>
+    <ul id="suggestions" role="listbox" hidden></ul>
+    <form id="command-form" autocomplete="off">
+      <span class="slash">/</span>
+      <input id="command" type="text" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false"
+             placeholder="Type a command" aria-label="Command" aria-autocomplete="list" aria-controls="suggestions">
+      <button id="run" type="submit">Run</button>
+    </form>
+    <div id="catalog-status" class="muted"></div>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
