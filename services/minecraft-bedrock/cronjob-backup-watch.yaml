@@ -29,7 +29,7 @@ spec:
               command: ["/bin/sh", "/scripts/backup-watch.sh"]
               env:
                 - name: MAX_AGE_HOURS
-                  value: "8"
+                  value: "13"
                 - name: FORCE_ALERT
                   value: "0"
                 - name: DISCORD_WEBHOOK_URL
@@ -90,7 +90,7 @@ spec:
               command: ["/bin/sh", "/scripts/backup-watch.sh"]
               env:
                 - name: MAX_AGE_HOURS
-                  value: "8"
+                  value: "13"
                 - name: FORCE_ALERT
                   value: "1"
                 - name: DISCORD_WEBHOOK_URL

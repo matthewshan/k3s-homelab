@@ -1,0 +1,87 @@
+# Copies the backups volume (Bedrockifier .mcworld files and the pre-start
+# snapshots) to Google Drive with rclone, then thins the offsite copies to:
+# all from the last 3 days, one per day for 7 days, one per week for 4 weeks.
+# The logic is in offsite-backup.sh. The Google login setup is in README.md,
+# "Offsite backups".
+#
+# Secret minecraft-offsite (from Infisical, see README.md) holds:
+#   rclone.conf  an rclone config with one remote
+#   destination  where to copy to, e.g. "offsite:minecraft-bedrock-backups"
+#
+# It uses `rclone copy`, never `sync`, and never overwrites a file that is
+# already offsite, so a wiped or griefed volume can't wipe the offsite copies.
+#
+# Failures post to Discord when Secret minecraft-bedrock-alerts exists
+# (the same optional Secret as the backup watch).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-offsite-backup
+  namespace: minecraft-bedrock
+spec:
+  suspend: false
+  # 30 minutes after each 6-hourly backup (03:05, 09:05, 15:05, 21:05).
+  schedule: "35 3,9,15,21 * * *"
+  timeZone: America/Detroit
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: rclone
+              image: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              command: ["/bin/sh", "/scripts/offsite-backup.sh"]
+              env:
+                # Days and weeks for thinning follow this clock.
+                - name: TZ
+                  value: America/Detroit
+                - name: DEST
+                  valueFrom:
+                    secretKeyRef:
+                      name: minecraft-offsite
+                      key: destination
+                - name: DISCORD_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: minecraft-bedrock-alerts
+                      key: discord-webhook-url
+                      optional: true
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+                - name: secret
+                  mountPath: /secret
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          volumes:
+            # RWO, but this is a single-node cluster, so it can mount alongside
+            # the server pod.
+            - name: backups
+              persistentVolumeClaim:
+                claimName: minecraft-bedrock-backups
+                readOnly: true
+            - name: secret
+              secret:
+                secretName: minecraft-offsite
+                items:
+                  - key: rclone.conf
+                    path: rclone.conf
+            - name: scripts
+              configMap:
+                name: minecraft-bedrock-backup-scripts

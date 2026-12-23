@@ -10,6 +10,7 @@ resources:
   - external-secret-allowlist.yaml
   - external-secret-ops.yaml
   - external-secret-alerts.yaml
+  - external-secret-offsite.yaml
   - deployment.yaml
   - service.yaml
   - broadcaster.yaml
@@ -17,6 +18,8 @@ resources:
   - cronjob-backup-watch.yaml
   - cronjob-health-watch.yaml
   - cronjob-nightly-restart.yaml
+  - cronjob-offsite.yaml
+  - cronjob-restore.yaml
   - networkpolicy.yaml
 
 configMapGenerator:
@@ -26,6 +29,7 @@ configMapGenerator:
   - name: minecraft-bedrock-scripts
     files:
       - install-addons.sh
+      - restore-world.sh
       - install-pause-pack.sh
       - pause-when-empty.js
       - pause-when-empty.manifest.json
@@ -38,3 +42,7 @@ configMapGenerator:
   - name: minecraft-health-watch-script
     files:
       - health-watch.sh
+  - name: minecraft-bedrock-backup-scripts
+    files:
+      - offsite-backup.sh
+      - fetch-backup.sh

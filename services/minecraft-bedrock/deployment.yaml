@@ -68,6 +68,30 @@ spec:
               memory: 32Mi
             limits:
               memory: 256Mi
+        # Restores a backup if one was requested with the
+        # minecraft-restore-request CronJob (README.md, "Restoring"). Does
+        # nothing otherwise. Runs while BDS is stopped, so it never fights Argo
+        # CD's self-heal the way scaling the Deployment to 0 would.
+        - name: restore-world
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "/scripts/restore-world.sh"]
+          env:
+            - name: LEVEL_NAME
+              value: survival
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: backups
+              mountPath: /backups
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
         # Installs the pinned add-ons (Modern Furniture, Farmer's Delight) and
         # registers them with the world. Downloads once, then uses the cache
         # on the data volume. See install-addons.sh.
