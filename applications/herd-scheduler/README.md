@@ -9,9 +9,8 @@ that repo's CI; deployment contract details live in its `docs/deployment.md`.
 
 PostgreSQL on the LAN Postgres VM (provisioned by
 [`ansible/postgres-vm`](../../ansible/postgres-vm/README.md)), reached
-directly via the `DATABASE_URL` secret — no in-cluster database. This is
-intentionally **not** the shared in-cluster `postgresql` component: the app's
-data outlives cluster rebuilds.
+directly via the `DATABASE_URL` secret. It is intentionally outside the
+cluster, so the app's data outlives cluster rebuilds.
 
 ## Sync order
 
