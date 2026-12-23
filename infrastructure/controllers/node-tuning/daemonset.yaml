@@ -1,0 +1,71 @@
+# Raises the node's inotify instance limit. The default of 128 per user is
+# shared by k3s and every container running as root. When it runs out, the
+# Cilium agent can't start ("unable to create config directory watcher: too
+# many open files"), and then no new pod gets scheduled or gets networking.
+#
+# hostNetwork and the toleration let this pod start while Cilium is down.
+# The setting is lost on reboot; the pod sets it again when it starts.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-tuning
+  namespace: node-tuning
+  labels:
+    app.kubernetes.io/name: node-tuning
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: node-tuning
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: node-tuning
+    spec:
+      hostNetwork: true
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical
+      terminationGracePeriodSeconds: 1
+      tolerations:
+        - operator: Exists
+      initContainers:
+        - name: inotify
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              f="${FILE:-/proc/sys/fs/inotify/max_user_instances}"
+              want=1024
+              have="$(cat "$f")"
+              if [ "$have" -lt "$want" ]; then
+                echo "$want" > "$f"
+              fi
+              echo "max_user_instances: was ${have}, now $(cat "$f")"
+          securityContext:
+            # Needed to write to /proc/sys on the host.
+            privileged: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+      containers:
+        # Does nothing. Keeps the pod running so the init container runs again
+        # after a reboot.
+        - name: idle
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["sleep", "infinity"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 4Mi
+            limits:
+              memory: 16Mi
