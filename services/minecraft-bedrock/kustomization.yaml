@@ -7,8 +7,11 @@ resources:
   - ns.yaml
   - pvc-data.yaml
   - pvc-backups.yaml
+  - external-secret-allowlist.yaml
   - deployment.yaml
   - service.yaml
+  - broadcaster.yaml
+  - playit.yaml
   - cronjob-backup-watch.yaml
   - cronjob-nightly-restart.yaml
 
@@ -16,4 +19,9 @@ configMapGenerator:
   - name: minecraft-bedrock-bedrockifier
     files:
       - config.yml=bedrockifier.yml
-
+  - name: minecraft-bedrock-scripts
+    files:
+      - install-addons.sh
+  - name: minecraft-broadcaster-config
+    files:
+      - config.yml=broadcaster-config.yml

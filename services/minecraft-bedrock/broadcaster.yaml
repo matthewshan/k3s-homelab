@@ -1,0 +1,88 @@
+# MCXboxBroadcast: lets Switch, Xbox and PlayStation players join from the
+# Friends tab (consoles can't add servers by IP). Runs as a separate Microsoft
+# account. First start prints a device code in the logs: sign in at
+# https://www.microsoft.com/link with that account. The token is cached on the
+# PVC, so this is only needed once (or when the session expires).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-broadcaster
+  namespace: minecraft-bedrock
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: longhorn
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-broadcaster
+  namespace: minecraft-bedrock
+  labels:
+    app.kubernetes.io/name: minecraft-broadcaster
+spec:
+  replicas: 1
+  # One instance per Xbox account; the PVC is RWO.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-broadcaster
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: minecraft-broadcaster
+    spec:
+      # The image's "app" user is non-root. Run as a fixed UID so the PVC is
+      # writable (fsGroup) regardless of what UID the image assigned.
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        # The broadcaster reads and may rewrite config.yml in its working
+        # directory, so copy the git-managed config onto the PVC each start.
+        - name: copy-config
+          image: docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          command: ["/bin/sh", "-c", "cp /config-src/config.yml /opt/app/config/config.yml && echo copied config.yml"]
+          volumeMounts:
+            - name: state
+              mountPath: /opt/app/config
+            - name: config
+              mountPath: /config-src
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: broadcaster
+          # Only "latest" is published. Build 167 (2026-12-08, "Update for
+          # 26.70"). Renovate bumps the digest; update promptly after Mojang
+          # releases, since an outdated broadcaster stops working.
+          image: ghcr.io/mcxboxbroadcast/standalone:latest@sha256:42895d7efaafa053f2368811e10b5fc023b685c9082b56c83b4d6f832801c507
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+          volumeMounts:
+            # Working directory: config.yml plus ./cache (Xbox auth tokens).
+            - name: state
+              mountPath: /opt/app/config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: minecraft-broadcaster
+        - name: config
+          configMap:
+            name: minecraft-broadcaster-config

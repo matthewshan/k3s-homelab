@@ -3,7 +3,7 @@
 A Bedrock Dedicated Server (BDS) via [`itzg/minecraft-bedrock-server`](https://github.com/itzg/docker-minecraft-bedrock-server), with live backups by [Bedrockifier](https://github.com/Kaiede/Bedrockifier).
 The design, decisions and test results are in [`docs/plans/minecraft-bedrock-server-plan.md`](../../docs/plans/minecraft-bedrock-server-plan.md).
 
-Status: **PR A (server + backups, LAN only).** Add-ons and console joining (MCXboxBroadcast) come in PR B. Remote access, offsite backups and the full runbook come in PR C.
+Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcast) are in place. Remote access for friends uses playit.gg (in progress). Offsite backups and the full runbook come later.
 
 ## What runs here
 
@@ -11,19 +11,38 @@ Status: **PR A (server + backups, LAN only).** Add-ons and console joining (MCXb
 |---|---|
 | `deployment.yaml` → `bds` | BDS, `VERSION=LATEST`, survival / easy, world `survival`, **keepInventory on**. Gamerules are re-applied on every start by a `postStart` hook; to add one, add another `send-command gamerule …` line there. Listens on TCP 19132 (NetherNet signaling) and UDP 19132 (gameplay). |
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
+| `deployment.yaml` → `install-addons` | Init container. Installs the pinned add-ons (Modern Furniture 14.6, Farmer's Delight 5.0.5) from the authors' own sources, checksum-verified, cached in `/data/addons`, and registers them with the world. See `install-addons.sh`. |
 | `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 3h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 2 days, then daily for 14 days, and never fewer than 4. |
 | `cronjob-nightly-restart.yaml` | 05:00 America/Detroit restart. Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
 | `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is more than 8h old. Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
+| `broadcaster.yaml` | MCXboxBroadcast on a separate Microsoft account. Shows the server in console players' Friends tab and relays their join to BDS. Config in `broadcaster-config.yml`. |
+| `playit.yaml` | playit.gg agent. Public UDP address for remote players without a router port forward. |
+| `external-secret-allowlist.yaml` | Allow-list gamertags from Infisical (`minecraft-allowlist-users`), kept out of this public repo. |
 | `service.yaml` | LoadBalancer `192.168.1.196`, TCP+UDP 19132. BDS advertises this IP (`SERVER_PUBLIC_IP`) for WebRTC gameplay. |
 
-## Joining (LAN)
+## Joining
 
-Phone or PC: **Play → Servers → Add Server**, address `192.168.1.196`, port `19132`.
-Consoles can't add servers by IP. They join through MCXboxBroadcast (PR B).
+- **Consoles (Switch, Xbox, PlayStation), anywhere:** add the broadcaster's Xbox account as a friend (Switch and PlayStation: from Minecraft's friends screen, signed in with your Microsoft account). Then **Play → Friends** and join the server listed there.
+- **Phone or PC at home:** **Play → Servers → Add Server**, address `192.168.1.196`, port `19132`.
+- **Phone or PC away from home:** the same, with the Twingate client connected (resource `minecraft-bedrock`).
 
-**Away from home:** with the Twingate client connected (resource `minecraft-bedrock`), a phone or PC can join `192.168.1.196:19132` the same way. Consoles can't run Twingate.
+Every player must be on the allow-list: Infisical key `minecraft-allowlist-users`, gamertags separated by commas (`Name1,Name2`). After changing it, restart the server (or wait for the 05:00 restart).
 
-The allow-list is **off** while the server is reachable only from the LAN. Turn it on (`ALLOW_LIST=true`, `ALLOW_LIST_USERS=gamertag:xuid,...`) before anything exposes the server outside the house.
+Common reasons a friend can't join: Xbox privacy settings block multiplayer or cross-network play (child accounts especially), their gamertag isn't on the allow-list, or Switch Online / PlayStation Plus has lapsed.
+
+### Broadcaster sign-in
+
+The first start (and any expired session) prints a device code:
+
+```sh
+kubectl -n minecraft-bedrock logs deploy/minecraft-broadcaster | grep -iE "code|microsoft.com/link"
+```
+
+Open https://www.microsoft.com/link, enter the code and sign in with the **broadcaster** account, not your own.
+
+### Add-ons
+
+Pinned in `install-addons.sh`. To update one, change its URL, sha256 and version there. If a download fails, the installed versions stay in place. Removing an add-on from a world that uses its blocks removes those blocks, so take a backup first.
 
 ## Everyday commands
 

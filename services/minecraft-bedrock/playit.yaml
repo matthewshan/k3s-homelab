@@ -1,0 +1,70 @@
+# playit.gg agent: gives the server a public UDP address without a router
+# port forward. The agent keeps an outbound connection to playit, and a UDP
+# tunnel (created in the playit dashboard, local address 192.168.1.196:19132)
+# forwards gameplay traffic to BDS. BDS then needs SERVER_PUBLIC_IP and
+# SERVER_UDP_PORTS=<public port>:19132 set to the tunnel's address.
+#
+# The agent secret key comes from Infisical key minecraft-playit-secret-key.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: minecraft-playit
+  namespace: minecraft-bedrock
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: infisical
+  target:
+    name: minecraft-playit
+    creationPolicy: Owner
+  data:
+    - secretKey: secret-key
+      remoteRef:
+        key: minecraft-playit-secret-key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-playit
+  namespace: minecraft-bedrock
+  labels:
+    app.kubernetes.io/name: minecraft-playit
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft-playit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: minecraft-playit
+    spec:
+      containers:
+        - name: playit
+          image: ghcr.io/playit-cloud/playit-agent:2.1.1@sha256:aa410c5bc0df8228d32c41adcd20572e9702ba08fcabf55b40aeafac5c1d0958
+          env:
+            # Read from a file so the key isn't visible in the pod's env.
+            - name: SECRET_KEY_FILE
+              value: /run/secrets/playit/secret-key
+          volumeMounts:
+            - name: secret
+              mountPath: /run/secrets/playit
+              readOnly: true
+            # Only holds TLS certificates for HTTPS tunnels; not needed here.
+            - name: state
+              mountPath: /var/lib/playit
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: secret
+          secret:
+            secretName: minecraft-playit
+        - name: state
+          emptyDir: {}
