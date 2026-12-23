@@ -30,7 +30,7 @@ Cluster metrics and cluster events intentionally exclude the `argocd`, `longhorn
 
 ## Pod log drop rules
 
-Drop rules live in `podLogs.extraLogProcessingStages` and are managed in this repo (Fleet remote config is disabled for `alloy-logs`). Each `stage.match` block targets the narrowest viable selector and sets a unique `drop_counter_reason` so dropped volume is observable via the `loki_process_dropped_lines_total` metric.
+Drop rules live in `podLogsViaLoki.extraLogProcessingStages` and are managed in this repo (Fleet remote config is disabled for `alloy-logs`). Each `stage.match` block targets the narrowest viable selector and sets a unique `drop_counter_reason` so dropped volume is observable via the `loki_process_dropped_lines_total` metric.
 
 Current rules:
 
@@ -48,11 +48,11 @@ Current rules:
 
 Known noise not yet filtered:
 
-- **`temporal-secret-ready-gate` Job binding events** flood the cluster-events pipeline. As of k8s-monitoring 3.8.13 `clusterEvents.extraLogProcessingStages` exists, so a drop rule is now possible (not added yet). The better fix is still at the source: stop running the ready-gate hook on every Argo sync.
+- **`temporal-secret-ready-gate` Job binding events** flood the cluster-events pipeline. As of k8s-monitoring 3.8.13, `clusterEvents.extraLogProcessingStages` exists, so a drop rule is now possible (not added yet). The better fix is still at the source: stop running the ready-gate hook on every Argo sync.
 
 ## Validating log pipeline changes
 
-Alloy log pipeline rules live in `values.yaml` as River snippets inside `podLogs.extraLogProcessingStages`. They are opaque strings from Helm's perspective, so they must be syntax-checked before merge — past bad pushes ended up in the cluster.
+Alloy log pipeline rules live in `values.yaml` as River snippets inside `podLogsViaLoki.extraLogProcessingStages`. They are opaque strings from Helm's perspective, so they must be syntax-checked before merge — past bad pushes ended up in the cluster.
 
 The validation harness lives at the repo root:
 
@@ -76,7 +76,7 @@ When changing a drop rule, the recommended pre-merge flow is:
 
 ## LAN probes
 
-`alloy-metrics.extraConfig` in `values.yaml` runs an Alloy blackbox exporter that checks, every 60s, that things outside the cluster are reachable from inside it. Pod health can't see these outages: herd-scheduler stayed `Running` for 9+ days in Nov 2026 while its Postgres VM was off.
+`collectors.alloy-metrics.extraConfig` in `values.yaml` runs an Alloy blackbox exporter that checks, every 60s, that things outside the cluster are reachable from inside it. Pod health can't see these outages: herd-scheduler stayed `Running` for 9+ days in Nov 2026 while its Postgres VM was off.
 
 | `probe_target` | Address | Check | Who depends on it |
 |---|---|---|---|

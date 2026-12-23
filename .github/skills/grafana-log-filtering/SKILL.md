@@ -45,7 +45,7 @@ If the message indicates an unresolved cluster problem, stop and troubleshoot th
 
 Inspect:
 - `infrastructure/monitoring/grafana/values.yaml`
-- whether `podLogs.enabled` is true
+- whether `podLogsViaLoki.enabled` is true
 - whether `alloy-logs.remoteConfig.enabled` is true
 
 Decision:
@@ -55,7 +55,7 @@ Decision:
 
 3. Add the narrowest viable filter.
 
-For repo-managed pod log filters, prefer `podLogs.extraLogProcessingStages` with a `stage.match` block.
+For repo-managed pod log filters, prefer `podLogsViaLoki.extraLogProcessingStages` with a `stage.match` block.
 
 Pattern guidance:
 - match on `namespace`
@@ -92,7 +92,7 @@ Relevant repo files:
 Render the chart and confirm the filter appears in the generated Alloy config.
 
 Suggested validation:
-- `helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 3.8.13 -f infrastructure/monitoring/grafana/values.yaml`
+- `helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 4.6.4 -f infrastructure/monitoring/grafana/values.yaml`
 - search the rendered output for the `stage.match` selector or `drop_counter_reason`
 
 6. Conclude with the operational impact.

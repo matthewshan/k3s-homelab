@@ -2,7 +2,7 @@ cluster:
   name: k3s-homelab
 
 destinations:
-  - name: grafana-cloud-metrics
+  grafana-cloud-metrics:
     type: prometheus
     url: https://prometheus-prod-56-prod-us-east-2.grafana.net/api/prom/push
     auth:
@@ -13,7 +13,7 @@ destinations:
       create: false
       name: grafana-cloud-auth-grafana-k8s-monitoring
       namespace: monitoring
-  - name: grafana-cloud-logs
+  grafana-cloud-logs:
     type: loki
     url: https://logs-prod-036.grafana.net/loki/api/v1/push
     auth:
@@ -24,7 +24,7 @@ destinations:
       create: false
       name: grafana-cloud-auth-grafana-k8s-monitoring
       namespace: monitoring
-  - name: gc-otlp-endpoint
+  gc-otlp-endpoint:
     type: otlp
     url: https://otlp-gateway-prod-us-east-2.grafana.net/otlp
     protocol: http
@@ -45,6 +45,7 @@ destinations:
 
 clusterMetrics:
   enabled: true
+  collector: alloy-metrics
   cadvisor:
     metricsTuning:
       excludeNamespaces:
@@ -56,29 +57,38 @@ clusterMetrics:
       - argocd
       - longhorn-system
       - twingate
-  opencost:
-    enabled: false
-    metricsSource: grafana-cloud-metrics
-    opencost:
-      exporter:
-        defaultClusterId: k3s-homelab
-      prometheus:
-        existingSecretName: grafana-cloud-auth-grafana-k8s-monitoring
-        username_key: metricsUsername
-        external:
-          url: https://prometheus-prod-56-prod-us-east-2.grafana.net/api/prom
-  kepler:
-    enabled: false
+
+hostMetrics:
+  enabled: true
+  collector: alloy-metrics
+  linuxHosts:
+    enabled: true
+
+# v4 no longer deploys these with the features that read them.
+telemetryServices:
+  kube-state-metrics:
+    deploy: true
+    # This is what sets --namespaces-denylist on the pod. Keep it in step with clusterMetrics above.
+    namespacesDenylist:
+      - argocd
+      - longhorn-system
+      - twingate
+  node-exporter:
+    deploy: true
 
 clusterEvents:
   enabled: true
+  collector: alloy-singleton
   excludeNamespaces:
     - argocd
     - longhorn-system
     - twingate
 
-podLogs:
+podLogsViaLoki:
   enabled: true
+  collector: alloy-logs
+  # v4 defaults to true, which drops lines written before Alloy starts tailing. Keep v3 behaviour.
+  onlyGatherNewLogLines: false
   excludeNamespaces:
     - argocd
     - longhorn-system
@@ -140,6 +150,7 @@ podLogs:
 
 applicationObservability:
   enabled: true
+  collector: alloy-receiver
   receivers:
     otlp:
       grpc:
@@ -152,103 +163,101 @@ applicationObservability:
       enabled: true
       port: 9411
 
-alloy-metrics:
-  enabled: true
-  # LAN dependency probes. Pod health alone misses outages of things outside
-  # the cluster (e.g. herd-scheduler stayed Running for 9+ days while its
-  # Postgres VM was off). Emits probe_success{probe_target="..."}; alerting
-  # on it lives in Grafana Cloud — see README.md "LAN probes".
-  # Note: the chart runs this through `tpl`, so never use double curly braces.
-  extraConfig: |
-    prometheus.exporter.blackbox "lan" {
-      config = `
-    modules:
-      tcp_connect:
-        prober: tcp
-        timeout: 5s
-    `
+collectors:
+  alloy-metrics:
+    presets: [clustered, statefulset]
+    # LAN dependency probes. Pod health alone misses outages of things outside
+    # the cluster (e.g. herd-scheduler stayed Running for 9+ days while its
+    # Postgres VM was off). Emits probe_success{probe_target="..."}; alerting
+    # on it lives in Grafana Cloud — see README.md "LAN probes".
+    # Note: the chart runs this through `tpl`, so never use double curly braces.
+    extraConfig: |
+      prometheus.exporter.blackbox "lan" {
+        config = `
+      modules:
+        tcp_connect:
+          prober: tcp
+          timeout: 5s
+      `
 
-      target {
-        name    = "postgres_vm"
-        address = "192.168.1.178:5432"
-        module  = "tcp_connect"
-      }
-    }
-
-    discovery.relabel "lan_probes" {
-      targets = prometheus.exporter.blackbox.lan.targets
-
-      rule {
-        source_labels = ["__param_target"]
-        target_label  = "probe_address"
+        target {
+          name    = "postgres_vm"
+          address = "192.168.1.178:5432"
+          module  = "tcp_connect"
+        }
       }
 
-      rule {
-        source_labels = ["job"]
-        regex         = ".*/([^/]+)$"
-        target_label  = "probe_target"
+      discovery.relabel "lan_probes" {
+        targets = prometheus.exporter.blackbox.lan.targets
+
+        rule {
+          source_labels = ["__param_target"]
+          target_label  = "probe_address"
+        }
+
+        rule {
+          source_labels = ["job"]
+          regex         = ".*/([^/]+)$"
+          target_label  = "probe_target"
+        }
       }
-    }
 
-    prometheus.scrape "lan_probes" {
-      targets         = discovery.relabel.lan_probes.output
-      forward_to      = [prometheus.remote_write.grafana_cloud_metrics.receiver]
-      scrape_interval = "60s"
+      prometheus.scrape "lan_probes" {
+        targets         = discovery.relabel.lan_probes.output
+        forward_to      = [prometheus.remote_write.grafana_cloud_metrics.receiver]
+        scrape_interval = "60s"
 
-      clustering {
-        enabled = true
+        clustering {
+          enabled = true
+        }
       }
-    }
-  remoteConfig:
-    enabled: true
-    url: https://fleet-management-prod-008.grafana.net
-    auth:
-      type: basic
-      usernameKey: otlpUsername
-      passwordKey: password
-    secret:
-      create: false
-      name: grafana-cloud-auth-grafana-k8s-monitoring
-      namespace: monitoring
-
-alloy-singleton:
-  enabled: true
-  remoteConfig:
-    enabled: true
-    url: https://fleet-management-prod-008.grafana.net
-    auth:
-      type: basic
-      usernameKey: otlpUsername
-      passwordKey: password
-    secret:
-      create: false
-      name: grafana-cloud-auth-grafana-k8s-monitoring
-      namespace: monitoring
-
-alloy-logs:
-  enabled: true
-  remoteConfig:
-    enabled: false
-    url: https://fleet-management-prod-008.grafana.net
-    auth:
-      type: basic
-      usernameKey: otlpUsername
-      passwordKey: password
-    secret:
-      create: false
-      name: grafana-cloud-auth-grafana-k8s-monitoring
-      namespace: monitoring
-
-alloy-receiver:
-  enabled: true
-  remoteConfig:
-    enabled: true
-    url: https://fleet-management-prod-008.grafana.net
-    auth:
-      type: basic
-      usernameKey: otlpUsername
-      passwordKey: password
-    secret:
-      create: false
-      name: grafana-cloud-auth-grafana-k8s-monitoring
-      namespace: monitoring
+    remoteConfig:
+      enabled: true
+      url: https://fleet-management-prod-008.grafana.net
+      auth:
+        type: basic
+        usernameKey: otlpUsername
+        passwordKey: password
+      secret:
+        create: false
+        name: grafana-cloud-auth-grafana-k8s-monitoring
+        namespace: monitoring
+  alloy-singleton:
+    presets: [singleton]
+    remoteConfig:
+      enabled: true
+      url: https://fleet-management-prod-008.grafana.net
+      auth:
+        type: basic
+        usernameKey: otlpUsername
+        passwordKey: password
+      secret:
+        create: false
+        name: grafana-cloud-auth-grafana-k8s-monitoring
+        namespace: monitoring
+  alloy-logs:
+    presets: [filesystem-log-reader, daemonset]
+    remoteConfig:
+      enabled: false
+      url: https://fleet-management-prod-008.grafana.net
+      auth:
+        type: basic
+        usernameKey: otlpUsername
+        passwordKey: password
+      secret:
+        create: false
+        name: grafana-cloud-auth-grafana-k8s-monitoring
+        namespace: monitoring
+  alloy-receiver:
+    presets: [daemonset]
+    remoteConfig:
+      enabled: true
+      url: https://fleet-management-prod-008.grafana.net
+      auth:
+        type: basic
+        usernameKey: otlpUsername
+        passwordKey: password
+      secret:
+        create: false
+        name: grafana-cloud-auth-grafana-k8s-monitoring
+        namespace: monitoring

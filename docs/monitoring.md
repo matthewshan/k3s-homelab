@@ -15,7 +15,7 @@ Validate the rendered Alloy config before syncing changes to Grafana log filters
 ```powershell
 ./scripts/sync-grafana-alloy-log-filters.ps1
 
-$rendered = helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 3.8.13 -f ./infrastructure/monitoring/grafana/values.yaml
+$rendered = helm template grafana-k8s-monitoring grafana/k8s-monitoring --version 4.6.4 -f ./infrastructure/monitoring/grafana/values.yaml
 $configDoc = ($rendered -join "`n") -split "(?m)^---\s*$" | Where-Object {
 	$_ -match '(?m)^kind:\s+ConfigMap\s*$' -and $_ -match '(?m)^\s+name:\s+grafana-k8s-monitoring-alloy-logs\s*$' -and $_ -match '(?m)^\s+config\.alloy:\s+\|\s*$'
 } | Select-Object -First 1
@@ -50,7 +50,7 @@ The Grafana Kubernetes monitoring values intentionally trade breadth for lower G
 - `clusterMetrics.kube-state-metrics.namespacesDenylist` excludes `argocd`, `longhorn-system`, and `twingate` because this repo does not currently need object-level metrics from those namespaces.
 - `clusterMetrics.cadvisor.metricsTuning.excludeNamespaces` excludes `argocd`, `longhorn-system`, and `twingate` so container resource metrics from those namespaces are not shipped.
 - `clusterEvents.excludeNamespaces` excludes `argocd`, `longhorn-system`, and `twingate` so namespaced Kubernetes events from those components are not shipped.
-- `podLogs.excludeNamespaces` excludes `argocd`, `longhorn-system`, and `twingate` from Loki ingestion entirely.
+- `podLogsViaLoki.excludeNamespaces` excludes `argocd`, `longhorn-system`, and `twingate` from Loki ingestion entirely.
 - No extra pod log processing stages are currently defined because the high-noise namespaces above are excluded at discovery time instead.
 
 The repo does not currently add a broader Cilium log drop in Grafana because [docs/networking.md](c:/Users/Matthew%20Shan/Code/k3s-homelab/docs/networking.md) already keeps Cilium debug logging disabled at the source. If you later want to keep only specific Cilium flow-style lines, capture a representative log sample first and add a targeted namespace and container rule instead of filtering all `kube-system` logs.
