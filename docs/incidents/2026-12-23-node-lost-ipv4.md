@@ -22,13 +22,13 @@ Everything on the node that talks to `192.168.1.163:6443` or the internet then f
 
 ## Also found: udev was down
 
-`systemd-udevd` had crashed and given up restarting. The log shows `Failed to create inotify descriptor: Too many open files`, the same inotify limit that stopped Cilium on December 23. The `node-tuning` DaemonSet has since raised the limit from 128 to 1024. udev has to be started again by hand, and netplan can't apply changes without it.
+`systemd-udevd` had crashed and given up restarting. The log shows `Failed to create inotify descriptor: Too many open files`, the same inotify limit that stopped Cilium on December 23. The `node-tuning` DaemonSet has since raised the limit from 128 to 1024. udev was started again by hand on December 29. netplan can't apply changes without it.
 
 ## Static IP
 
 A static address has no lease to renew, so a failed link no longer costs the node its IPv4 address.
 
-**Status:** the config is saved on the node but not applied yet. The first try stopped because udev was down, and the node is still using DHCP. A reboot would also apply it.
+**Status:** applied on December 29, 2026. The first try stopped because udev was down; it worked once udev was started.
 
 `/etc/netplan/60-static-ip.yaml` overrides `dhcp4: true` in `50-cloud-init.yaml`. It was created with:
 
@@ -36,16 +36,16 @@ A static address has no lease to renew, so a failed link no longer costs the nod
 sudo netplan set --origin-hint=60-static-ip 'ethernets.ens18={dhcp4: false, addresses: [192.168.1.163/24], routes: [{to: default, via: 192.168.1.254}], nameservers: {addresses: [192.168.1.254]}}'
 ```
 
-To apply it, start udev first. `netplan try` undoes the change after 2 minutes unless you press Enter:
+It was applied by starting udev first. `netplan try` undoes the change after 2 minutes unless you press Enter:
 
 ```bash
 sudo systemctl reset-failed
 sudo systemctl start systemd-udevd-control.socket systemd-udevd-kernel.socket systemd-udevd.service
 sudo netplan try
-ip -4 addr show ens18    # static when it no longer says "dynamic"
+ip -4 addr show ens18    # static: "valid_lft forever", not "dynamic"
 ```
 
-Also reserve `192.168.1.163` for the VM's MAC address on the router, so the router never gives that address to another device. The MAC is in Proxmox under the VM's Hardware tab.
+Still to do: reserve `192.168.1.163` for the VM's MAC address on the router, so the router never gives that address to another device. The MAC is in Proxmox under the VM's Hardware tab.
 
 ## If it happens again
 
