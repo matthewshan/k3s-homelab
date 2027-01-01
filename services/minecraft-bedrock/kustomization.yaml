@@ -32,6 +32,7 @@ configMapGenerator:
       - restore-world.sh
       - install-pause-pack.sh
       - pause-when-empty.js
+      - player-teleport.js
       - pause-when-empty.manifest.json
   - name: minecraft-broadcaster-config
     files:
