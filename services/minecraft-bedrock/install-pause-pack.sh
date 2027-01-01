@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs our own "pause when empty" behavior pack (pause-when-empty.js, plus
-# the teleport commands in player-teleport.js) and registers it with the world. Runs as an init container (Alpine/BusyBox)
+# Installs our own "pause when empty" behavior pack (pause-when-empty.js) and
+# registers it with the world. Runs as an init container (Alpine/BusyBox)
 # after install-addons.sh, which writes the world's pack list.
 set -eu
 
@@ -15,7 +15,6 @@ LIST="${DATA}/worlds/${LEVEL_NAME}/world_behavior_packs.json"
 mkdir -p "${PACK}/scripts"
 cp "${SCRIPTS}/pause-when-empty.manifest.json" "${PACK}/manifest.json"
 cp "${SCRIPTS}/pause-when-empty.js" "${PACK}/scripts/main.js"
-cp "${SCRIPTS}/player-teleport.js" "${PACK}/scripts/player-teleport.js"
 
 if [ ! -f "${LIST}" ]; then
   echo "no pack list at ${LIST}, not registering the pause pack"

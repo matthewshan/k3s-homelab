@@ -13,7 +13,7 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 | `deployment.yaml` → `prestart-snapshot` | Init container. Before every start it tars the world to `prestart/` on the backups volume and keeps the last 7. The server is stopped at that point, so the copy is consistent. This is the rollback point before a BDS upgrade. |
 | `deployment.yaml` → `restore-world` | Init container. Restores a backup when one was requested (see "Restoring"); otherwise does nothing. See `restore-world.sh`. |
 | `deployment.yaml` → `install-addons` | Init container. Installs the pinned add-ons (Modern Furniture 14.6, Farmer's Delight 5.0.5) from the authors' own sources, checksum-verified, cached in `/data/addons`, and registers them with the world. See `install-addons.sh`. |
-| `deployment.yaml` → `install-pause-pack` | Init container. Installs our own small behavior pack (`pause-when-empty.js`), which stops day/night and weather while nobody is online, and adds teleport commands for everyone (`player-teleport.js`, see "Teleporting"). The server itself keeps running, because it has to be up for anyone to join. If you remove the pack, run `gamerule dodaylightcycle true` and `gamerule doweathercycle true` once, or the clock may stay stopped. |
+| `deployment.yaml` → `install-pause-pack` | Init container. Installs our own small behavior pack (`pause-when-empty.js`), which stops day/night and weather while nobody is online. The server itself keeps running, because it has to be up for anyone to join. If you remove the pack, run `gamerule dodaylightcycle true` and `gamerule doweathercycle true` once, or the clock may stay stopped. |
 | `deployment.yaml` → `bedrockifier` | Live `.mcworld` backups every 6h via the SSH console (`save hold` / `save query` / `save resume`). Keeps all for 3 days, then daily up to 7 days, and never fewer than 4. |
 | `cronjob-nightly-restart.yaml` | 03:00 America/Detroit restart. Also sets the 6-hour backup rhythm (Bedrockifier counts from each start). Triggers the snapshot and picks up new BDS releases, which consoles install automatically. |
 | `cronjob-backup-watch.yaml` | Every 2h. Alerts if the newest `.mcworld` is 13h old or more (two missed backups). Posts to Discord when Secret `minecraft-bedrock-alerts` exists; otherwise it only logs. |
@@ -37,15 +37,6 @@ Status: server, backups, add-ons, allow-list and console joining (MCXboxBroadcas
 Every player must be on the allow-list: Infisical key `minecraft-allowlist-users`, gamertags separated by commas (`Name1,Name2`). After changing it, restart the server (or wait for the 03:00 restart).
 
 Common reasons a friend can't join: Xbox privacy settings block multiplayer or cross-network play (child accounts especially), their gamertag isn't on the allow-list, or Switch Online / PlayStation Plus has lapsed.
-
-### Teleporting
-
-Every player can use these in chat, no operator needed:
-
-- `/tpto <player>`: go to another player, in any dimension. They get a message, but aren't asked first.
-- `/tppos <x y z>`: go to coordinates in the current dimension.
-
-The built-in `/tp` stays operator-only, because it can also move other players.
 
 ### Gamerules
 
