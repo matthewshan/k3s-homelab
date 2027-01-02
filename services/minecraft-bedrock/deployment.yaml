@@ -233,7 +233,7 @@ spec:
                         if (exec 3<>/dev/tcp/127.0.0.1/19132) 2>/dev/null; then
                           sleep 15
                           send-command gamerule keepinventory true
-                          send-command gamerule mobgriefing false
+                          send-command gamerule mobgriefing true
                           send-command gamerule showcoordinates true
                           send-command time set day
                           exit 0
